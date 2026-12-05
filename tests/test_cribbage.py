@@ -38,6 +38,7 @@ from cribbage.cards import (
     find_flushes,
     find_combinations,
     score,
+    score_hand,
 )
 
 from cribbage.analytics import (
@@ -555,8 +556,11 @@ right = ()
 data.append((left, right))
 
 
+# NOTE: The bug report of 2026-12-05 found this case. Three hand cards and the cut card
+# are not a flush. This case expected ("2C", "4C", "8C", "TC") before the fix.
+
 left = (("2C", "3S", "4C", "8C"), ("TC"))
-right = ("2C", "4C", "8C", "TC")
+right = ()
 
 data.append((left, right))
 
@@ -574,6 +578,31 @@ def test_find_flushes(data):
     assert len(hand) == len(right)
 
     assert all(str(u) == v for u, v in zip(hand, right))
+
+
+# NOTE: Bug 2 of the report of 2026-12-05. Each hand scores only its flush. The hands
+# hold no fifteens, pairs, runs or nobs, so the score is the flush points alone.
+
+FLUSH_SCORES = [
+    pytest.param(("2C", "4C", "8C", "QC"), "KS", False, 4, id="hand-four-card"),
+    pytest.param(("2C", "4C", "8C", "QC"), "KC", False, 5, id="hand-five-card"),
+    pytest.param(("2C", "4S", "8C", "QC"), "KC", False, 0, id="hand-three-and-cut"),
+    pytest.param(("2C", "4C", "8C", "QC"), "KS", True, 0, id="crib-four-card"),
+    pytest.param(("2C", "4C", "8C", "QC"), "KC", True, 5, id="crib-five-card"),
+]
+
+
+@pytest.mark.parametrize("hand, cut, crib, expected", FLUSH_SCORES)
+def test_score_hand_flush(hand, cut, crib, expected):
+    """Does a flush score by the standard rules for a hand and for a crib?
+
+    A hand scores 4 for four hand cards of one suit, and 5 when the cut card matches.
+    A crib scores 5 for a flush of all five cards, and nothing for a flush of four.
+    """
+
+    cards = [Card(*c) for c in hand]
+
+    assert score_hand(cards, Card(*cut), five_card_flush=crib) == expected
 
 
 # -------------
@@ -788,21 +817,21 @@ def test_expected_average_bug_report(hand, discard, expected):
 # ------------
 # expected_average_crib
 
-# NOTE: These values come from the code after the run fix of 2026-12-05, not from an
-# outside source. They are regression values only.
+# NOTE: These values come from the code after the run and flush fixes of 2026-12-05, not
+# from an outside source. They are regression values only.
 
 left = (("4C", "5C", "6D", "5S"), ("QS", 'KS'))
-right = 4.05836627140975
+right = 3.6314888010540183
 
 data = [(left, right)]
 
 left = (("3C", "2S", "6D", "8H"), ("3S", '4D'))
-right = 5.281686429512516
+right = 5.194729907773386
 
 data.append((left, right))
 
 left = (("3C", "2S", "TD", "8H"), ("6S", '8S'))
-right = 5.507773386034256
+right = 5.080895915678525
 
 data.append((left, right))
 
@@ -831,11 +860,6 @@ BUG_REPORT_CRIB_AVERAGES = [
 ]
 
 
-@pytest.mark.xfail(
-    raises=AssertionError,
-    strict=True,
-    reason="Bug 2 of the 2026-12-05 report: the crib counts four-card flushes.",
-)
 @pytest.mark.parametrize("hand, discard, expected", BUG_REPORT_CRIB_AVERAGES)
 def test_expected_average_crib_bug_report(hand, discard, expected):
     """Does the expected crib average of each hand from the bug report match the standard?
