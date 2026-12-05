@@ -33,7 +33,8 @@ from cribbage.analytics import (
     expected_average,
     # discard_max_hand_value,
     expected_average_crib,
-    discard_consider_all_combos,
+    discard_candidates,
+    evaluate_discard,
 )
 
 # -------------
@@ -862,23 +863,38 @@ def test_expected_average_crib_bug_report(hand, discard, expected):
 
 
 # ------------
-# discard_consider_all_combos
+# discard_candidates
 
 
-def test_discard_consider_all_combos():
-    """Does each of the 15 splits of a six-card hand hold the right cards and crib?
-
-    The crib average of the split that throws 4S and 9H is the bug report value for the
-    5-5-J-K hand.
-    """
+def test_discard_candidates():
+    """Does each of the 15 splits of six cards keep four different cards and throw the rest?"""
 
     hand = [Card(*c) for c in ("5H", "5D", "JC", "KS", "4S", "9H")]
 
-    results = discard_consider_all_combos(hand)
+    splits = discard_candidates(hand)
 
-    assert len(results) == 15
-    assert len({frozenset(r["hand"]) for r in results}) == 15
-    assert all(sorted(r["hand"] + r["discard"]) == sorted(hand) for r in results)
+    assert len(splits) == 15
+    assert len({frozenset(keep) for keep, _ in splits}) == 15
+    assert all(len(keep) == 4 and len(discard) == 2 for keep, discard in splits)
+    assert all(sorted(keep + discard) == sorted(hand) for keep, discard in splits)
+    assert (hand[:4], hand[4:]) in splits
 
-    (split,) = [r for r in results if set(r["discard"]) == {Card("4", "S"), Card("9", "H")}]
-    assert split["expected_average_crib"] == pytest.approx(4.1862, abs=5e-5)
+
+# ------------
+# evaluate_discard
+
+
+def test_evaluate_discard():
+    """Does keeping 5-5-J-K and throwing 4-9 give the right score and crib average?
+
+    The hand count of 5H 5D JC KS with no cut is 10: four fifteens (8) and a pair (2).
+    The crib average is the bug report value for the 5-5-J-K hand.
+    """
+
+    keep = [Card(*c) for c in ("5H", "5D", "JC", "KS")]
+    discard = [Card(*c) for c in ("4S", "9H")]
+
+    values = evaluate_discard(keep, discard)
+
+    assert values["value"] == 10
+    assert values["expected_average_crib"] == pytest.approx(4.1862, abs=5e-5)

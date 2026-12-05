@@ -8,7 +8,6 @@ A module containing advanced methods for the game of cribbage
 import os
 
 from multiprocessing import Pool
-from functools import partial
 
 # ------------
 # 3rd Party - From pip
@@ -231,7 +230,7 @@ def discard_consider_all_combos(hand, **kwargs):
 
     callback = kwargs.get("callback", None)
 
-    candidates = [list(c) for c in hand_combinations(hand, combination_length=4)]
+    candidates = discard_candidates(hand)
 
     # One pool for all the candidates, with no more workers than candidates. imap gives
     # the results in the order of the candidates, so the callback runs in this process
@@ -240,9 +239,7 @@ def discard_consider_all_combos(hand, **kwargs):
 
     combos = []
     with Pool(processes=workers) as p:
-        for i, values in enumerate(
-            p.imap(partial(evaluate_discard, hand), candidates), start=1
-        ):
+        for i, values in enumerate(p.imap(evaluate_split, candidates), start=1):
             if callback:
                 callback(
                     f"{i:>2} H = {display_hand(sorted(values['hand']), cool=True)} D = {display_hand(sorted(values['discard']), cool=True)}"
@@ -253,21 +250,36 @@ def discard_consider_all_combos(hand, **kwargs):
     return combos
 
 
-def evaluate_discard(hand, keep):
-    """Score the four cards to keep (keep) from a six-card hand, and their discard.
+def discard_candidates(hand):
+    """Split six cards (hand) into each four to keep and the two to discard.
 
-    The discard is the two cards of the hand that are not in keep.
+    Returns:
+        A list of the 15 splits, each a tuple of the four cards kept and the two
+        discarded, in the order of hand.
+    """
 
-    Args:
-        hand: The six cards dealt.
-        keep: The four cards of hand to keep.
+    return [
+        (list(keep), [c for c in hand if c not in keep])
+        for keep in hand_combinations(hand, combination_length=4)
+    ]
+
+
+def evaluate_split(split):
+    """Evaluate a split, as discard_candidates returns, with evaluate_discard.
+
+    Pool.imap passes one argument, so this unpacks the split.
+    """
+
+    return evaluate_discard(*split)
+
+
+def evaluate_discard(keep, discard):
+    """Score the four cards kept (keep) and the two discarded to the crib (discard).
 
     Returns:
         A dict with the keys hand (the cards kept), value, discard, expected_average,
         expected_average_crib, delta_pone and delta_dealer.
     """
-
-    discard = [c for c in hand if c not in keep]
 
     values = {
         "hand": keep,
