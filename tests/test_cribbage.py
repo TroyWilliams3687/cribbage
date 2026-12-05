@@ -39,6 +39,7 @@ from cribbage.analytics import (
     expected_average,
     # discard_max_hand_value,
     expected_average_crib,
+    _calc_crib_average,
     discard_candidates,
     evaluate_discard,
 )
@@ -541,6 +542,22 @@ def test_expected_average_bug_report(hand, discard, expected):
     assert expected_average(cards, thrown) == pytest.approx(expected)
 
 
+def test_expected_average_flush_rule():
+    """Does the crib flush rule reach the score of each cut?
+
+    2C 4C 8C QC with no discard leaves 48 cuts, 9 of them clubs. The hand rule scores a
+    four-card flush (4) on each of the 39 other cuts, and the crib rule scores nothing.
+    All other points are the same, so the hand rule averages exactly 39 * 4 / 48 more.
+    """
+
+    cards = [Card(*c) for c in ("2C", "4C", "8C", "QC")]
+
+    hand_rule = expected_average(cards, five_card_flush=False)
+    crib_rule = expected_average(cards, five_card_flush=True)
+
+    assert hand_rule - crib_rule == pytest.approx(39 * 4 / 48)
+
+
 # ------------
 # expected_average_crib
 
@@ -565,6 +582,25 @@ def test_expected_average_crib_bug_report(hand, discard, expected):
     thrown = [Card(*c) for c in discard]
 
     assert expected_average_crib(cards, thrown) == pytest.approx(expected, abs=5e-5)
+
+
+def test_calc_crib_average_flush_rule():
+    """Does a crib average score a flush only when all five cards share a suit?
+
+    The crib 2C 4C 8C QC, with 3H 5D 7S 9H known, leaves 44 cuts, 9 of them clubs. The
+    hand rule scores a four-card flush (4) on each of the 35 other cuts, and the crib
+    rule scores nothing. All other points are the same, so the hand rule averages
+    exactly 35 * 4 / 44 more.
+    """
+
+    base = [Card(*c) for c in ("2C", "4C")]
+    pair = [Card(*c) for c in ("8C", "QC")]
+    known = [Card(*c) for c in ("3H", "5D", "7S", "9H")]
+
+    crib_rule = _calc_crib_average(pair, discard=known, base_cards=base)
+    hand_rule = expected_average(base + pair, known, five_card_flush=False)
+
+    assert hand_rule - crib_rule == pytest.approx(35 * 4 / 44)
 
 
 # ------------
