@@ -18,6 +18,7 @@ from multiprocessing import Pool
 from cribbage.cards import (
     hand_combinations,
     score_hand,
+    score_cuts,
     DECK,
     display_hand,
 )
@@ -90,18 +91,11 @@ def expected_average(hand, discard=None, five_card_flush=False, **kwargs):
     excluded = set(hand) | set(discard or [])
     deck = [c for c in DECK if c not in excluded]
 
-    # total = sum([score_hand(hand, cut) for cut in deck])
+    scores = score_cuts(hand, deck, five_card_flush=five_card_flush)
+    total = sum(scores)
 
-    # this to implement a callback so we can have verbose mode :(
-    total = 0
-    for i, cut in enumerate(deck):
-
-        value = score_hand(hand, cut, five_card_flush=five_card_flush)
-        total += value
-
-        if callback:
-
-
+    if callback:
+        for i, (cut, value) in enumerate(zip(deck, scores)):
             callback(
                 f"{i:>2}: {display_hand(sorted(hand) + [cut], cool=True, as_string=True)} = {value:>2}"
             )

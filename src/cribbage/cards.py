@@ -75,6 +75,10 @@ SUIT_SORT = {
     "C": 300,
 }
 
+# The code of each rank in a rank_key: 5 to the power of its place in RANKS. A hand
+# holds at most 4 cards of one rank, so each base-5 digit of a key counts one rank.
+RANK_CODE = {rank: 5**i for i, rank in enumerate(RANKS)}
+
 SUIT_SYMBOLS = {
     "C": "♣",  # u'\u2663',
     "D": "♦",  # u'\u2666',
@@ -701,16 +705,28 @@ def find_nibs(cut):
     return [cut] if cut and cut.rank == "J" else []
 
 
-@cache
-def score_ranks(ranks):
-    """Score the fifteens, pairs and runs of cards with the given ranks (ranks).
+def rank_key(cards):
+    """Encode the ranks of the cards (cards) as one integer, for score_ranks.
 
-    These points depend on the ranks alone, not on the suits. Pass the ranks sorted, so
-    that one set of cards always gives the same key.
+    Each rank adds its value in RANK_CODE, so each base-5 digit counts one rank. The
+    order of the cards does not change the key.
+    """
+
+    return sum(RANK_CODE[c.rank] for c in cards)
+
+
+@cache
+def score_ranks(key):
+    """Score the fifteens, pairs and runs of cards with the ranks in a key (key).
+
+    These points depend on the ranks alone, not on the suits.
 
     Args:
-        ranks: A tuple of rank strings, as ("5", "5", "J"), with at most four of each.
+        key: The ranks of the cards, as rank_key encodes them.
     """
+
+    # Read each base-5 digit of the key as the count of one rank.
+    ranks = [r for i, r in enumerate(RANKS) for _ in range(key // 5**i % 5)]
 
     # Stand-in cards. Each copy of a rank takes a different suit, so that no two cards
     # are equal.
@@ -868,26 +884,53 @@ def score_hand(
 
     """
 
-    full_hand = hand + [cut] if cut else hand
+    return score_cuts(
+        hand,
+        [cut],
+        include_nibs=include_nibs,
+        five_card_flush=five_card_flush,
+    )[0]
+
+
+def score_cuts(hand, cuts, include_nibs=False, five_card_flush=False):
+    """Score a hand (hand) with each cut card in cuts.
+
+    Args:
+        hand: The four cards of the hand.
+        cuts: The cut cards. A cut of None scores the hand alone.
+        include_nibs: Add 2 for a cut that is a jack. Only the dealer scores it.
+        five_card_flush: Score a flush only when all five cards share a suit, as for a
+            crib.
+
+    Returns:
+        A list of the scores, one for each cut, in the order of cuts.
+    """
 
     # Fifteens, pairs and runs depend only on the ranks, so score_ranks caches them.
-    total = score_ranks(tuple(sorted(c.rank for c in full_hand)))
+    # The key of the hand is found once, and each cut adds its own code.
+    hand_key = rank_key(hand)
 
-    # The crib scores a flush only when all 5 cards share a suit (4 crib
-    # cards + cut).
-    flush = len(find_flushes(hand, cut))
+    scores = []
+    for cut in cuts:
+        total = score_ranks(hand_key + RANK_CODE[cut.rank] if cut else hand_key)
 
-    if five_card_flush and flush != 5:
-        flush = 0
+        flush = len(find_flushes(hand, cut))
 
-    total += flush
-    total += len(find_nobs(hand, cut))
+        # The crib scores a flush only when all 5 cards share a suit (4 crib cards and
+        # the cut).
+        if five_card_flush and flush != 5:
+            flush = 0
 
-    # Are we counting the dealer hand?
-    if include_nibs:
-        total += 2 * len(find_nibs(cut))
+        total += flush
+        total += len(find_nobs(hand, cut))
 
-    return total
+        # Are we counting the dealer hand?
+        if include_nibs:
+            total += 2 * len(find_nibs(cut))
+
+        scores.append(total)
+
+    return scores
 
 
 def score_hand_breakdown(

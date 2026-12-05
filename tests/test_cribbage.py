@@ -27,6 +27,8 @@ from cribbage.cards import (
     find_nobs,
     find_nibs,
     score,
+    rank_key,
+    score_cuts,
     score_hand,
     score_ranks,
 )
@@ -924,7 +926,66 @@ SCORE_RANKS = [
 def test_score_ranks(ranks, expected):
     """Do the fifteens, pairs and runs of each set of ranks match the hand count?"""
 
-    assert score_ranks(tuple(sorted(ranks))) == expected
+    cards = [Card(r, "H") for r in ranks]
+
+    assert score_ranks(rank_key(cards)) == expected
+
+
+# ------------
+# rank_key
+
+# NOTE: Each key is a hand calculation. A rank at place i in A, 2, ..., K adds 5**i.
+
+RANK_KEYS = [
+    pytest.param(("A",), 1, id="A"),
+    pytest.param(("K",), 5**12, id="K"),
+    # Four fives (4 * 5**4 = 2500) and a jack (5**10 = 9765625).
+    pytest.param(("5", "5", "5", "5", "J"), 9768125, id="5-5-5-5-J"),
+    pytest.param(("J", "5", "5", "5", "5"), 9768125, id="J-5-5-5-5"),
+]
+
+
+@pytest.mark.parametrize("ranks, expected", RANK_KEYS)
+def test_rank_key(ranks, expected):
+    """Does each set of ranks give its hand-calculated key, in any order?"""
+
+    cards = [Card(r, "H") for r in ranks]
+
+    assert rank_key(cards) == expected
+
+
+# ------------
+# score_cuts
+
+# NOTE: Each score is a hand count.
+
+SCORE_CUTS = [
+    # Four-card flush (4). The matching cut makes it five (5). No other points.
+    pytest.param(("2C", "4C", "8C", "QC"), ("KS", "KC"), False, False, [4, 5], id="hand-flush"),
+    # A crib scores only the five-card flush.
+    pytest.param(("2C", "4C", "8C", "QC"), ("KS", "KC"), False, True, [0, 5], id="crib-flush"),
+    # J-5-6-7 with a five: two fifteens (4), a pair (2) and a double run of three (6),
+    # 12. The cut of hearts adds nobs for the jack of hearts (1).
+    pytest.param(("JH", "5D", "6S", "7C"), ("5H", "5S"), False, False, [13, 12], id="nobs"),
+    # 2-3-4-9 with a jack: fifteens 2+3+J and 2+4+9 (4) and a run of three (3), 7.
+    # The dealer adds nibs for the jack cut (2).
+    pytest.param(("2H", "3D", "4S", "9C"), ("JD",), False, False, [7], id="pone-no-nibs"),
+    pytest.param(("2H", "3D", "4S", "9C"), ("JD",), True, False, [9], id="dealer-nibs"),
+    # No cut: the hand alone, 5-5-J-K, four fifteens (8) and a pair (2).
+    pytest.param(("5H", "5D", "JC", "KS"), (None,), False, False, [10], id="no-cut"),
+]
+
+
+@pytest.mark.parametrize("hand, cuts, nibs, crib, expected", SCORE_CUTS)
+def test_score_cuts(hand, cuts, nibs, crib, expected):
+    """Does the hand score its hand count with each cut, in the order of the cuts?"""
+
+    cards = [Card(*c) for c in hand]
+    cut_cards = [Card(*c) if c else None for c in cuts]
+
+    scores = score_cuts(cards, cut_cards, include_nibs=nibs, five_card_flush=crib)
+
+    assert scores == expected
 
 
 # ------------
