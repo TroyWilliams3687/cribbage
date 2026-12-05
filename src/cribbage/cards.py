@@ -374,6 +374,11 @@ def make_deck():
     return [Card(*p) for p in product(RANKS, SUITS)]
 
 
+# The 52 cards in the order of make_deck, built once. A tuple, so no caller can change
+# it.
+DECK = tuple(make_deck())
+
+
 def display_hand(
     hand,
     cool=False,

@@ -18,7 +18,7 @@ from multiprocessing import Pool
 from cribbage.cards import (
     hand_combinations,
     score_hand,
-    make_deck,
+    DECK,
     display_hand,
 )
 
@@ -86,12 +86,9 @@ def expected_average(hand, discard=None, five_card_flush=False, **kwargs):
 
     callback = kwargs.get("callback", None)
 
-    # Construct the deck removing the cards from the hand
-    deck = [c for c in make_deck() if c not in hand]
-
-    # Remove discards from the deck
-    if discard:
-        deck = [c for c in deck if c not in discard]
+    # The deck without the cards of the hand and the discard
+    excluded = set(hand) | set(discard or [])
+    deck = [c for c in DECK if c not in excluded]
 
     # total = sum([score_hand(hand, cut) for cut in deck])
 
@@ -175,7 +172,8 @@ def expected_average_crib(hand, discard):
     assert len(hand) == 4
     assert len(discard) == 2
 
-    deck = [c for c in make_deck() if c not in hand + discard]
+    excluded = set(hand) | set(discard)
+    deck = [c for c in DECK if c not in excluded]
 
     # The discarded cards will form the crib We assign the hand to the
     # discard so that the method knows what other cards to remove from
