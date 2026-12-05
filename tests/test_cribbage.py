@@ -577,10 +577,12 @@ def test_discard_candidates():
 
 
 def test_evaluate_discard():
-    """Does keeping 5-5-J-K and throwing 4-9 give the right score and crib average?
+    """Does keeping 5-5-J-K and throwing 4-9 give the right score, averages and deltas?
 
     The hand count of 5H 5D JC KS with no cut is 10: four fifteens (8) and a pair (2).
-    The crib average is the bug report value for the 5-5-J-K hand.
+    The expected average (572 / 46) and the crib average (4.1862) are the bug report
+    values for the 5-5-J-K hand. The pone subtracts the crib average, and the dealer
+    adds it.
     """
 
     keep = [Card(*c) for c in ("5H", "5D", "JC", "KS")]
@@ -589,7 +591,10 @@ def test_evaluate_discard():
     values = evaluate_discard(keep, discard)
 
     assert values["value"] == 10
+    assert values["expected_average"] == pytest.approx(572 / 46)
     assert values["expected_average_crib"] == pytest.approx(4.1862, abs=5e-5)
+    assert values["delta_pone"] == pytest.approx(572 / 46 - 4.1862, abs=5e-5)
+    assert values["delta_dealer"] == pytest.approx(572 / 46 + 4.1862, abs=5e-5)
 
 
 # ------------

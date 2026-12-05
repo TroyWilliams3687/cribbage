@@ -353,14 +353,8 @@ def discard(*args, **kwargs):
 
     cards = [Card(*c) for c in kwargs["hand"]]
 
-    # do we have duplicate cards?
-    duplicates = set(cards)
-
-    if len(cards) != 6:
-        click.echo(f"6 Cards are required! Only {len(cards)} found.")
-        ctx.abort()
-
-    if len(duplicates) < len(cards):
+    # Click's nargs=6 already refuses any other number of cards.
+    if len(set(cards)) < len(cards):
         click.echo(f"Duplicate Cards are not Allowed!")
         ctx.abort()
 
