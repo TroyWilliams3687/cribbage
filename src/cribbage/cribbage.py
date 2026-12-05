@@ -25,7 +25,6 @@ from .cards import (
 
 from .analytics import (
     expected_average,
-    expected_average_crib,
     discard_consider_all_combos,
 )
 
@@ -405,11 +404,11 @@ def discard(*args, **kwargs):
 
     # Click's nargs=6 already refuses any other number of cards.
     if len(set(cards)) < len(cards):
-        click.echo(f"Duplicate Cards are not Allowed!")
+        click.echo("Duplicate Cards are not Allowed!")
         ctx.abort()
 
     # --------------
-    click.echo(f"Processing....")
+    click.echo("Processing....")
 
     cb = write_message if kwargs["verbose"] else None
 

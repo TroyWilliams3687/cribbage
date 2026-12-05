@@ -127,7 +127,7 @@ data = [
 def test_card_exception(data):
 
     with pytest.raises(ValueError):
-        c = Card(*data)
+        Card(*data)
 
 
 @pytest.mark.parametrize(
