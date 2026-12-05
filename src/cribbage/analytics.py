@@ -5,6 +5,8 @@ A module containing advanced methods for the game of cribbage
 # ------------
 # System Modules - Included with Python
 
+import os
+
 from multiprocessing import Pool
 from functools import partial
 
@@ -118,8 +120,6 @@ def _calc_crib_average(pair, discard=None, base_cards=None):
 
     Returns the result
 
-    This is for multiprocessing in the expected_average_crib method.
-
     """
 
     assert len(base_cards) == 2
@@ -181,11 +181,10 @@ def expected_average_crib(hand, discard):
     # The discarded cards will form the crib We assign the hand to the
     # discard so that the method knows what other cards to remove from
     # the deck to get an accurate average.
-    fn = partial(_calc_crib_average, discard=hand, base_cards=discard)
-
-    # Use max cores
-    with Pool(processes=None) as p:
-        crib_averages = p.map(fn, hand_combinations(deck, combination_length=2))
+    crib_averages = [
+        _calc_crib_average(pair, discard=hand, base_cards=discard)
+        for pair in hand_combinations(deck, combination_length=2)
+    ]
 
     return sum(crib_averages) / len(crib_averages)
 
@@ -232,37 +231,58 @@ def discard_consider_all_combos(hand, **kwargs):
 
     callback = kwargs.get("callback", None)
 
+    candidates = [list(c) for c in hand_combinations(hand, combination_length=4)]
+
+    # One pool for all the candidates, with no more workers than candidates. imap gives
+    # the results in the order of the candidates, so the callback runs in this process
+    # as each one finishes.
+    workers = min(len(candidates), os.process_cpu_count() or 1)
+
     combos = []
-    for i, candidate_hand in enumerate(
-        hand_combinations(hand, combination_length=4), start=1
-    ):
+    with Pool(processes=workers) as p:
+        for i, values in enumerate(
+            p.imap(partial(evaluate_discard, hand), candidates), start=1
+        ):
+            if callback:
+                callback(
+                    f"{i:>2} H = {display_hand(sorted(values['hand']), cool=True)} D = {display_hand(sorted(values['discard']), cool=True)}"
+                )
 
-        ch = list(candidate_hand)
-        discard = list(set(hand) - set(candidate_hand))
-
-        if callback:
-            callback(
-                f"{i:>2} H = {display_hand(sorted(candidate_hand), cool=True)} D = {display_hand(sorted(discard), cool=True)}"
-            )
-
-        values = {
-            "hand": ch,
-            "value": score_hand(ch, None),
-            "discard": discard,
-            "expected_average": expected_average(ch, discard),
-            "expected_average_crib": expected_average_crib(ch, discard),
-        }
-
-        # subtract the expected crib average from the expected hand average of the pone
-        values["delta_pone"] = (
-            values["expected_average"] - values["expected_average_crib"]
-        )
-
-        # add the expected hand average and expected crib average for the pone
-        values["delta_dealer"] = (
-            values["expected_average"] + values["expected_average_crib"]
-        )
-
-        combos.append(values)
+            combos.append(values)
 
     return combos
+
+
+def evaluate_discard(hand, keep):
+    """Score the four cards to keep (keep) from a six-card hand, and their discard.
+
+    The discard is the two cards of the hand that are not in keep.
+
+    Args:
+        hand: The six cards dealt.
+        keep: The four cards of hand to keep.
+
+    Returns:
+        A dict with the keys hand (the cards kept), value, discard, expected_average,
+        expected_average_crib, delta_pone and delta_dealer.
+    """
+
+    discard = [c for c in hand if c not in keep]
+
+    values = {
+        "hand": keep,
+        "value": score_hand(keep, None),
+        "discard": discard,
+        "expected_average": expected_average(keep, discard),
+        "expected_average_crib": expected_average_crib(keep, discard),
+    }
+
+    # subtract the expected crib average from the expected hand average of the pone
+    values["delta_pone"] = values["expected_average"] - values["expected_average_crib"]
+
+    # add the expected hand average and expected crib average for the dealer
+    values["delta_dealer"] = (
+        values["expected_average"] + values["expected_average_crib"]
+    )
+
+    return values

@@ -33,6 +33,7 @@ from cribbage.analytics import (
     expected_average,
     # discard_max_hand_value,
     expected_average_crib,
+    discard_consider_all_combos,
 )
 
 # -------------
@@ -858,3 +859,26 @@ def test_expected_average_crib_bug_report(hand, discard, expected):
     thrown = [Card(*c) for c in discard]
 
     assert expected_average_crib(cards, thrown) == pytest.approx(expected, abs=5e-5)
+
+
+# ------------
+# discard_consider_all_combos
+
+
+def test_discard_consider_all_combos():
+    """Does each of the 15 splits of a six-card hand hold the right cards and crib?
+
+    The crib average of the split that throws 4S and 9H is the bug report value for the
+    5-5-J-K hand.
+    """
+
+    hand = [Card(*c) for c in ("5H", "5D", "JC", "KS", "4S", "9H")]
+
+    results = discard_consider_all_combos(hand)
+
+    assert len(results) == 15
+    assert len({frozenset(r["hand"]) for r in results}) == 15
+    assert all(sorted(r["hand"] + r["discard"]) == sorted(hand) for r in results)
+
+    (split,) = [r for r in results if set(r["discard"]) == {Card("4", "S"), Card("9", "H")}]
+    assert split["expected_average_crib"] == pytest.approx(4.1862, abs=5e-5)
