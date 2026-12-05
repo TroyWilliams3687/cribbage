@@ -913,129 +913,69 @@ def score_cuts(hand, cuts, include_nibs=False, five_card_flush=False):
     scores = []
     for cut in cuts:
         total = score_ranks(hand_key + RANK_CODE[cut.rank] if cut else hand_key)
-
-        flush = len(find_flushes(hand, cut))
-
-        # The crib scores a flush only when all 5 cards share a suit (4 crib cards and
-        # the cut).
-        if five_card_flush and flush != 5:
-            flush = 0
-
-        total += flush
+        total += flush_points(hand, cut, five_card_flush)
         total += len(find_nobs(hand, cut))
-
-        # Are we counting the dealer hand?
-        if include_nibs:
-            total += 2 * len(find_nibs(cut))
+        total += nibs_points(cut, include_nibs)
 
         scores.append(total)
 
     return scores
 
 
-def score_hand_breakdown(
-    hand,
-    cut,
-    include_nibs=False,
-    five_card_flush=False,
-    **kwargs,
-):
-    """
-    Score the hand and display the results. by
+def flush_points(hand, cut, five_card_flush=False):
+    """Count the flush points of a hand (hand) with a cut card (cut).
 
-    # Parameters
-
-    hand:Hand
-        - The hand to score
-
-    cut:Card
-        - The cut card to score with the hand
-
-    include_nibs:bool
-        - Include the calculation of nibs.
-        - Only dealer can claim this.
-        - DEFAULT - False
-
-    five_card_flush:bool
-        - Only count the flush if it is 5 cards.
-        - Only applied when counting the crib.
-        - DEFAULT - False
-
-    # Parameters (kwargs)
-
-    basic:bool
-        - Display the cards using letters for suits instead of symbols (♥,♦,♣,♠)
-        - DEFAULT - False
-
-    # Return
-
-    A list of strings representing the counts
-
+    Args:
+        hand: The four cards of the hand.
+        cut: The cut card, or None.
+        five_card_flush: Score a flush only when all five cards share a suit, as for a
+            crib.
     """
 
-    basic = kwargs.get("basic", False)
+    flush = len(find_flushes(hand, cut))
 
-    hands = find_combinations(hand, cut)
-    hand_scores = score(hands)
-
-    # The crib scores a flush only when all 5 cards share a suit (4 crib
-    # cards + cut). A hand uses the value of hand_scores directly.
-    flush = hand_scores["flush"]
-
+    # The crib scores a flush only when all 5 cards share a suit (4 crib cards and the
+    # cut).
     if five_card_flush and flush != 5:
-        flush = 0
+        return 0
 
-    # calculate the total excluding the nibs and flush
-    total = sum([v for k, v in hand_scores.items() if k not in ["nibs", "flush"]])
+    return flush
 
-    # add the flush separately based on the flush calculation above.
-    total += flush
 
-    # Are we counting the dealer hand?
-    if include_nibs:
-        total += hand_scores["nibs"]
+def nibs_points(cut, include_nibs=False):
+    """Count the nibs points of a cut card (cut): 2 for a jack, for the dealer only.
 
-    summary = [
-        f"Hand = {display_hand(hand, cool=(not basic), as_string=True)}",
-        f"Cut  = {cut.cool_display(basic=basic)}",
-        "------------------",
-        f'{len(hands["fifteen"])} Fifteens for {hand_scores["fifteen"]}',
-        f'{len(hands["pair"])} Pairs for    {hand_scores["pair"]}',
-        f'{len(hands["run"])} Runs for     {hand_scores["run"]}',
-        f"Flush for      {flush}",
-        f'Nobs for       {hand_scores["nobs"]}',
-        f'Nibs for       {hand_scores["nibs"] if include_nibs else 0}',
-        "------------------",
-        f"Total:         {total}",
-    ]
+    Args:
+        cut: The cut card, or None.
+        include_nibs: Score nibs. Only the dealer scores it.
+    """
 
-    if hands["fifteen"]:
+    if not include_nibs:
+        return 0
 
-        items = ["", "Fifteens:", ""]
+    return 2 * len(find_nibs(cut))
 
-        for i, f in enumerate(hands["fifteen"], start=1):
-            items.append(f"{i} - {display_hand(f, cool=(not basic), as_string=True)}")
 
-        summary.extend(items)
+def score_breakdown(hand, cut, include_nibs=False, five_card_flush=False):
+    """Score a hand (hand) with a cut card (cut), by category.
 
-    if hands["pair"]:
+    Args:
+        hand: The four cards of the hand.
+        cut: The cut card.
+        include_nibs: Score nibs. Only the dealer scores it.
+        five_card_flush: Score a flush only when all five cards share a suit, as for a
+            crib.
 
-        items = ["", "Pairs:", ""]
+    Returns:
+        A tuple of the combinations, as find_combinations returns them, and the points
+        of each category, keyed as find_combinations. The points add up to the score
+        of the hand.
+    """
 
-        for i, f in enumerate(hands["pair"], start=1):
-            items.append(f"{i}, {display_hand(f, cool=(not basic), as_string=True)}")
+    combinations = find_combinations(hand, cut)
 
-        summary.extend(items)
+    points = score(combinations)
+    points["flush"] = flush_points(hand, cut, five_card_flush)
+    points["nibs"] = nibs_points(cut, include_nibs)
 
-    if hands["run"]:
-
-        items = ["", "Runs:", ""]
-
-        for i, f in enumerate(hands["run"], start=1):
-            items.append(f"{i} - {display_hand(f, cool=(not basic), as_string=True)}")
-
-        summary.extend(items)
-
-    summary.append("")
-
-    return summary
+    return combinations, points

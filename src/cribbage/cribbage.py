@@ -19,7 +19,7 @@ import click
 
 from .cards import (
     score_hand,
-    score_hand_breakdown,
+    score_breakdown,
     Card,
     display_hand,
 )
@@ -163,17 +163,69 @@ def score(*args, **kwargs):
 
     hand.sort()
 
-    # Count Everything -
-    results = score_hand_breakdown(
+    combinations, points = score_breakdown(
         hand,
         cut,
         include_nibs=kwargs["dealer"],
         five_card_flush=kwargs["crib"],
-        basic=kwargs.get('basic', False),
+    )
+
+    lines = format_breakdown(
+        hand,
+        cut,
+        combinations,
+        points,
+        basic=kwargs.get("basic", False),
     )
 
     click.echo()
-    click.echo("\n".join(results))
+    click.echo("\n".join(lines))
+
+
+def format_breakdown(hand, cut, combinations, points, basic=False):
+    """Form the lines that show the score of a hand, by category and in total.
+
+    Args:
+        hand: The four cards of the hand.
+        cut: The cut card.
+        combinations: The combinations, as score_breakdown returns them.
+        points: The points of each category, as score_breakdown returns them.
+        basic: Show the suits as letters, not symbols.
+    """
+
+    def show(cards):
+        return display_hand(cards, cool=(not basic), as_string=True)
+
+    lines = [
+        f"Hand = {show(hand)}",
+        f"Cut  = {cut.cool_display(basic=basic)}",
+        "------------------",
+        f'{len(combinations["fifteen"])} Fifteens for {points["fifteen"]}',
+        f'{len(combinations["pair"])} Pairs for    {points["pair"]}',
+        f'{len(combinations["run"])} Runs for     {points["run"]}',
+        f'Flush for      {points["flush"]}',
+        f'Nobs for       {points["nobs"]}',
+        f'Nibs for       {points["nibs"]}',
+        "------------------",
+        f"Total:         {sum(points.values())}",
+    ]
+
+    # List the cards of each fifteen, pair and run.
+    for key, title, separator in (
+        ("fifteen", "Fifteens:", " -"),
+        ("pair", "Pairs:", ","),
+        ("run", "Runs:", " -"),
+    ):
+        if combinations[key]:
+            lines.extend(["", title, ""])
+            lines.extend(
+                f"{i}{separator} {show(c)}"
+                for i, c in enumerate(combinations[key], start=1)
+            )
+
+    lines.append("")
+
+    return lines
 
 
 @main.command("average")

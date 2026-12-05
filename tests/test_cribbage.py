@@ -29,6 +29,7 @@ from cribbage.cards import (
     score,
     rank_key,
     score_cuts,
+    score_breakdown,
     score_hand,
     score_ranks,
 )
@@ -711,3 +712,43 @@ def test_find_nibs(cut, expected):
     cut_card = Card(*cut) if cut else None
 
     assert find_nibs(cut_card) == [Card(*c) for c in expected]
+
+
+# ------------
+# score_breakdown
+
+# NOTE: Each row of points is a hand count, keyed fifteen, pair, run, flush, nobs, nibs.
+
+SCORE_BREAKDOWNS = [
+    # Four fifteens (8), a pair (2) and a double run of three (6).
+    pytest.param(("4H", "5D", "5C", "6S"), "JD", False, False, (8, 2, 6, 0, 0, 0), id="pone"),
+    # A five-card flush in the crib.
+    pytest.param(("2C", "4C", "8C", "QC"), "KC", False, True, (0, 0, 0, 5, 0, 0), id="crib-flush"),
+    # A four-card flush does not count in the crib.
+    pytest.param(("2C", "4C", "8C", "QC"), "KS", False, True, (0, 0, 0, 0, 0, 0), id="crib-no-flush"),
+    # The jack of spades with a cut of spades.
+    pytest.param(("3C", "8C", "TC", "JS"), "6S", False, False, (0, 0, 0, 0, 1, 0), id="nobs"),
+    # A jack cut, for the dealer.
+    pytest.param(("3C", "8C", "TC", "KS"), "JS", True, False, (0, 0, 0, 0, 0, 2), id="dealer-nibs"),
+    # A jack cut, for the pone, who does not score nibs.
+    pytest.param(("3C", "8C", "TC", "KS"), "JS", False, False, (0, 0, 0, 0, 0, 0), id="pone-nibs"),
+]
+
+
+@pytest.mark.parametrize("hand, cut, nibs, crib, expected", SCORE_BREAKDOWNS)
+def test_score_breakdown(hand, cut, nibs, crib, expected):
+    """Do the points of each category match the hand count, and add up to the score?"""
+
+    cards = [Card(*c) for c in hand]
+    cut_card = Card(*cut)
+
+    _, points = score_breakdown(cards, cut_card, include_nibs=nibs, five_card_flush=crib)
+
+    keys = ("fifteen", "pair", "run", "flush", "nobs", "nibs")
+    assert tuple(points[k] for k in keys) == expected
+    assert sum(points.values()) == score_hand(
+        cards,
+        cut_card,
+        include_nibs=nibs,
+        five_card_flush=crib,
+    )
