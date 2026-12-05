@@ -1,16 +1,3 @@
-#!/usr/bin/env python3
-# -*- coding:utf-8 -*-
-
-# -----------
-# SPDX-License-Identifier: MIT
-# Copyright (c) 2021 Troy Williams
-
-# uuid:   6323e100-d778-11eb-822d-e7a609cf0d07
-# author: Troy Williams
-# email:  troy.williams@bluebill.net
-# date:   2021-06-27
-# -----------
-
 """
 Test module for testing them the cribbage methods.
 """
@@ -38,6 +25,7 @@ from cribbage.cards import (
     find_flushes,
     find_combinations,
     score,
+    score_hand,
 )
 
 from cribbage.analytics import (
@@ -518,6 +506,29 @@ def test_find_runs(data):
         assert all(str(u) == v for u, v in zip(a, b))
 
 
+RUNS_ACROSS_9_AND_10 = [
+    pytest.param(("7S", "8D", "9H", "TH"), id="provided-7-8-9-T"),    # Case provided as example
+    pytest.param(("8S", "9D", "TH", "JC"), id="confirmation-8-9-T-J"),
+    pytest.param(("9S", "TD", "JH", "QC"), id="confirmation-9-T-J-Q"),
+]
+
+
+@pytest.mark.parametrize("hand", RUNS_ACROSS_9_AND_10)
+def test_find_runs_across_9_and_10(hand):
+    """Is a run of four that crosses 9 and 10 one run of four cards?
+
+    Bug found on 2026-12-05. Card.sort_value gave T the rank value 11, so find_runs saw a
+    gap between 9 and T, and split each of these runs. The bug report provided the
+    7-8-9-T case. The other two cases confirm the same gap.
+    """
+
+    cards = [Card(*c) for c in hand]
+
+    runs = find_runs(cards)
+
+    assert [[str(c) for c in run] for run in runs] == [list(hand)]
+
+
 # -------------
 # Test find_flushes
 
@@ -532,8 +543,11 @@ right = ()
 data.append((left, right))
 
 
+# NOTE: The bug report of 2026-12-05 found this case. Three hand cards and the cut card
+# are not a flush. This case expected ("2C", "4C", "8C", "TC") before the fix.
+
 left = (("2C", "3S", "4C", "8C"), ("TC"))
-right = ("2C", "4C", "8C", "TC")
+right = ()
 
 data.append((left, right))
 
@@ -551,6 +565,31 @@ def test_find_flushes(data):
     assert len(hand) == len(right)
 
     assert all(str(u) == v for u, v in zip(hand, right))
+
+
+# NOTE: Bug 2 of the report of 2026-12-05. Each hand scores only its flush. The hands
+# hold no fifteens, pairs, runs or nobs, so the score is the flush points alone.
+
+FLUSH_SCORES = [
+    pytest.param(("2C", "4C", "8C", "QC"), "KS", False, 4, id="hand-four-card"),
+    pytest.param(("2C", "4C", "8C", "QC"), "KC", False, 5, id="hand-five-card"),
+    pytest.param(("2C", "4S", "8C", "QC"), "KC", False, 0, id="hand-three-and-cut"),
+    pytest.param(("2C", "4C", "8C", "QC"), "KS", True, 0, id="crib-four-card"),
+    pytest.param(("2C", "4C", "8C", "QC"), "KC", True, 5, id="crib-five-card"),
+]
+
+
+@pytest.mark.parametrize("hand, cut, crib, expected", FLUSH_SCORES)
+def test_score_hand_flush(hand, cut, crib, expected):
+    """Does a flush score by the standard rules for a hand and for a crib?
+
+    A hand scores 4 for four hand cards of one suit, and 5 when the cut card matches.
+    A crib scores 5 for a flush of all five cards, and nothing for a flush of four.
+    """
+
+    cards = [Card(*c) for c in hand]
+
+    assert score_hand(cards, Card(*cut), five_card_flush=crib) == expected
 
 
 # -------------
@@ -738,21 +777,48 @@ def test_maximum_average_hand(data):
     assert pytest.approx(average_value, rel=1e-4, abs=1e-12) == right
 
 
+# NOTE: The bug report of 2026-12-05 provided these hands. Each value is the standard
+# expected average, a total over the 46 possible cut cards divided by 46.
+
+BUG_REPORT_HAND_AVERAGES = [
+    pytest.param(("5H", "5D", "JC", "KS"), ("4S", "9H"), 572 / 46, id="5-5-J-K"),
+    pytest.param(("2C", "3C", "8C", "9C"), ("4H", "KD"), 348 / 46, id="2-3-8-9"),
+    pytest.param(("7S", "8D", "9H", "TH"), ("2C", "KD"), 384 / 46, id="7-8-9-T"),
+]
+
+
+@pytest.mark.parametrize("hand, discard, expected", BUG_REPORT_HAND_AVERAGES)
+def test_expected_average_bug_report(hand, discard, expected):
+    """Does the expected average of each hand from the bug report match the standard?
+
+    Bug found on 2026-12-05. Before the fix to Card.sort_value, the 2-3-8-9 and 7-8-9-T
+    hands scored 7.3043 and 6.8043, because runs that cross 9 and 10 were split.
+    """
+
+    cards = [Card(*c) for c in hand]
+    thrown = [Card(*c) for c in discard]
+
+    assert expected_average(cards, thrown) == pytest.approx(expected)
+
+
 # ------------
 # expected_average_crib
 
+# NOTE: These values come from the code after the run and flush fixes of 2026-12-05, not
+# from an outside source. They are regression values only.
+
 left = (("4C", "5C", "6D", "5S"), ("QS", 'KS'))
-right = 4.0415
+right = 3.6314888010540183
 
 data = [(left, right)]
 
 left = (("3C", "2S", "6D", "8H"), ("3S", '4D'))
-right = 5.25955
+right = 5.194729907773386
 
 data.append((left, right))
 
 left = (("3C", "2S", "TD", "8H"), ("6S", '8S'))
-right = 5.401844
+right = 5.080895915678525
 
 data.append((left, right))
 
@@ -769,3 +835,26 @@ def test_expected_average_crib(data):
     average_value = expected_average_crib(hand, discard)
 
     assert pytest.approx(average_value, rel=1e-6, abs=1e-12) == right
+
+
+# NOTE: The bug report of 2026-12-05 provided these hands. Each value is the standard
+# expected crib average, given to 4 decimals.
+
+BUG_REPORT_CRIB_AVERAGES = [
+    pytest.param(("5H", "5D", "JC", "KS"), ("4S", "9H"), 4.1862, id="5-5-J-K"),
+    pytest.param(("2C", "3C", "8C", "9C"), ("4H", "KD"), 4.0974, id="2-3-8-9"),
+    pytest.param(("7S", "8D", "9H", "TH"), ("2C", "KD"), 4.1112, id="7-8-9-T"),
+]
+
+
+@pytest.mark.parametrize("hand, discard, expected", BUG_REPORT_CRIB_AVERAGES)
+def test_expected_average_crib_bug_report(hand, discard, expected):
+    """Does the expected crib average of each hand from the bug report match the standard?
+
+    The crib holds the two cards in discard. The hand holds the four cards kept.
+    """
+
+    cards = [Card(*c) for c in hand]
+    thrown = [Card(*c) for c in discard]
+
+    assert expected_average_crib(cards, thrown) == pytest.approx(expected, abs=5e-5)

@@ -1,16 +1,3 @@
-#!/usr/bin/env python3
-# -*- coding:utf-8 -*-
-
-# -----------
-# SPDX-License-Identifier: MIT
-# Copyright (c) 2021 Troy Williams
-
-# uuid:
-# author: Troy Williams
-# email:  troy.williams@bluebill.net
-# date:
-# -----------
-
 """
 A module containing advanced methods for the game of cribbage
 """
@@ -37,7 +24,7 @@ from cribbage.cards import (
 # -------------
 
 
-def expected_average(hand, discard=None, **kwargs):
+def expected_average(hand, discard=None, five_card_flush=False, **kwargs):
     """
 
     Given a four card hand, what is the expected average hand value?
@@ -73,6 +60,10 @@ def expected_average(hand, discard=None, **kwargs):
           a part of the hand.
         - DEFAULT - None
 
+    five_card_flush:bool
+        - Score the cards as a crib: only a flush of 5 cards counts.
+        - DEFAULT - False
+
     # Parameter (kwargs)
 
     callback:func
@@ -107,7 +98,7 @@ def expected_average(hand, discard=None, **kwargs):
     total = 0
     for i, cut in enumerate(deck):
 
-        value = score_hand(hand, cut)
+        value = score_hand(hand, cut, five_card_flush=five_card_flush)
         total += value
 
         if callback:
@@ -137,7 +128,7 @@ def _calc_crib_average(pair, discard=None, base_cards=None):
     crib = base_cards + list(pair)
 
     # use the hand as the discard i.e. we know about those values
-    hand_average = expected_average(crib, discard)
+    hand_average = expected_average(crib, discard, five_card_flush=True)
 
     return hand_average
 

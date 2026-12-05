@@ -1,16 +1,3 @@
-#!/usr/bin/env python3
-# -*- coding:utf-8 -*-
-
-# -----------
-# SPDX-License-Identifier: MIT
-# Copyright (c) 2021 Troy Williams
-
-# uuid:   56f0700a-d69d-11eb-87bb-1b4177236484
-# author: Troy Williams
-# email:  troy.williams@bluebill.net
-# date:   2021-06-26
-# -----------
-
 """
 A module implement various aspects of the Cribbage objects and scoring system
 
@@ -278,10 +265,10 @@ class Card:
         - 7 = 7
         - 8 = 8
         - 9 = 9
-        - T = 11
-        - J = 12
-        - Q = 13
-        - K = 14
+        - T = 10
+        - J = 11
+        - Q = 12
+        - K = 13
 
         Suit:
         - H = 0
@@ -316,10 +303,10 @@ class Card:
             "7": 7,
             "8": 8,
             "9": 9,
-            "T": 11,
-            "J": 12,
-            "Q": 13,
-            "K": 14,
+            "T": 10,
+            "J": 11,
+            "Q": 12,
+            "K": 13,
         }
 
         SUIT_SORT = {
@@ -652,68 +639,36 @@ def find_flushes(hand, cut):
     """
     Find the flushes, only 4 card or 5 card flushes allowed
 
-    Return the cards in the hand that form a flush and/or the cut card
+    A 4 card flush must be the 4 cards in the hand. Three cards from the
+    hand and the cut card are not a flush.
 
-    Hand =["2C", "3C", "4C", "8C"], Cut = 'QS'
+    Hand = ["2C", "3C", "4C", "8C"], Cut = 'QS'
     returns ("2C", "3C", "4C", "8C")
 
+    Hand = ["2C", "3C", "4C", "8C"], Cut = 'TC'
+    returns ("2C", "3C", "4C", "8C", "TC")
+
     Hand = ("2C", "3S", "4C", "8C") Cut = 'TC'
-    returns ("2C", "4C", "8C", 'TC')
+    returns ()
 
     # Return
 
-    The list of cards forming a flush, it'll either be 4 or 5 cards. It
-    could include the cut card as well. If it is important to determine
-    if the cut card was used, that will have to be decided elsewhere.
-
-    # NOTE
-
-    If it is important to understand if the cut card is included, you'll
-    have to check to see if it is in the returned list
+    The list of cards forming a flush, it'll either be 4 or 5 cards. A 5
+    card flush includes the cut card.
 
     """
 
     assert len(hand) == 4
 
-    # Does the hand contain a flush of 5?
+    # A flush needs every card in the hand to share one suit.
+    if len({c.suit for c in hand}) != 1:
+        return []
 
-    if cut:
-        flush_5 = set([c.suit for c in hand] + [cut.suit])
+    # The cut card makes it a flush of 5 when it matches.
+    if cut and cut.suit == hand[0].suit:
+        return hand + [cut]
 
-        if len(flush_5) == 1:
-            return hand + [cut]
-
-    # We don't have a 5 card flush, do we have at least 3 cards + the
-    # cut card forming a flush?
-
-    for k, g in groupby(
-        sorted(hand, key=methodcaller('sort_value', 'suit')),
-        methodcaller('sort_value', 'suit'),
-    ):
-
-        values = list(g)
-
-        if len(values) == 3:
-
-            # Do we have 4 cards with 3 from the hand and the cut card?
-
-            if cut and (len(set([c.suit for c in values] + [cut.suit])) == 1):
-                # we found enough cards, let's bale, there won't be anything
-                # else
-
-                return values + [cut]
-
-        elif len(values) == 4:
-            # we have 4 cards, we know the cut card doesn't need to be
-            # counted otherwise we would have had a 5 card flush - we
-            # are done here
-
-            return values
-
-        else:
-            continue
-
-    return []
+    return list(hand)
 
 
 def find_combinations(hand, cut):
@@ -866,10 +821,12 @@ def score_hand(
     hands = find_combinations(hand, cut)
     hand_scores = score(hands)
 
-    # Flush is worth 5 points and only 5 points if we are counting the
-    # crib (4 crib cards + cut). If we are not counting the crib we can
-    # use the value of hand_scores directly.
-    flush = 5 if hand_scores["flush"] == 5 and five_card_flush else hand_scores["flush"]
+    # The crib scores a flush only when all 5 cards share a suit (4 crib
+    # cards + cut). A hand uses the value of hand_scores directly.
+    flush = hand_scores["flush"]
+
+    if five_card_flush and flush != 5:
+        flush = 0
 
     # calculate the total excluding the nibs and flush
     total = sum([v for k, v in hand_scores.items() if k not in ["nibs", "flush"]])
@@ -929,10 +886,12 @@ def score_hand_breakdown(
     hands = find_combinations(hand, cut)
     hand_scores = score(hands)
 
-    # Flush is worth 5 points and only 5 points if we are counting the
-    # crib (4 crib cards + cut). If we are not counting the crib we can
-    # use the value of hand_scores directly.
-    flush = 5 if hand_scores["flush"] == 5 and five_card_flush else hand_scores["flush"]
+    # The crib scores a flush only when all 5 cards share a suit (4 crib
+    # cards + cut). A hand uses the value of hand_scores directly.
+    flush = hand_scores["flush"]
+
+    if five_card_flush and flush != 5:
+        flush = 0
 
     # calculate the total excluding the nibs and flush
     total = sum([v for k, v in hand_scores.items() if k not in ["nibs", "flush"]])
