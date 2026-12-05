@@ -309,10 +309,8 @@ class Card:
 
         component:str
             - A string indicting the sort value to return
-            - 'all' - a tuple containing the rank value and the suit value
             - 'rank' - the rank value
-            - 'suit' - the suit value
-            - if a value is passed that isn't recognized an ValueError is raised
+            - any other value - a tuple containing the rank value and the suit value
 
         # NOTE
 
@@ -322,17 +320,10 @@ class Card:
 
         """
 
-        if component == 'all':
-            return (RANK_SORT[self.rank], SUIT_SORT[self.suit])
-
-        elif component == 'rank':
+        if component == 'rank':
             return RANK_SORT[self.rank]
 
-        elif component == 'suit':
-            return SUIT_SORT[self.suit]
-
-        else:
-            raise ValueError(f'component={component} is not a valid option! Choose one of: `all`, `rank` or `suit`.')
+        return (RANK_SORT[self.rank], SUIT_SORT[self.suit])
 
     def __lt__(self, other):
         """
@@ -639,8 +630,9 @@ def find_runs(hand):
 
                 runs = [r for r, t in zip(runs, l) if not t]
 
-            if candidate not in runs:
-                runs.append(candidate)
+            # A candidate equal to a run already found is a subset of it, and was skipped
+            # above.
+            runs.append(candidate)
 
     # Convert the sets to list and sort by rank so we can see the runs
     return [sorted(list(r), key=methodcaller('sort_value', 'rank')) for r in runs]

@@ -128,6 +128,18 @@ def test_card_exception(data):
         c = Card(*data)
 
 
+@pytest.mark.parametrize(
+    "fields",
+    [{"rank": "5"}, {"suit": "H"}],
+    ids=["no-suit", "no-rank"],
+)
+def test_card_missing_field(fields):
+    """Does a card with no rank or no suit raise a ValueError?"""
+
+    with pytest.raises(ValueError):
+        Card(**fields)
+
+
 # -------------
 # Test make_deck
 
