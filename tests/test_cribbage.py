@@ -1,16 +1,3 @@
-#!/usr/bin/env python3
-# -*- coding:utf-8 -*-
-
-# -----------
-# SPDX-License-Identifier: MIT
-# Copyright (c) 2021 Troy Williams
-
-# uuid:   6323e100-d778-11eb-822d-e7a609cf0d07
-# author: Troy Williams
-# email:  troy.williams@bluebill.net
-# date:   2021-06-27
-# -----------
-
 """
 Test module for testing them the cribbage methods.
 """

@@ -1,16 +1,3 @@
-#!/usr/bin/env python3
-# -*- coding:utf-8 -*-
-
-# -----------
-# SPDX-License-Identifier: MIT
-# Copyright (c) 2021 Troy Williams
-
-# uuid:   56f0700a-d69d-11eb-87bb-1b4177236484
-# author: Troy Williams
-# email:  troy.williams@bluebill.net
-# date:   2021-06-26
-# -----------
-
 """
 A module implement various aspects of the Cribbage objects and scoring system
 

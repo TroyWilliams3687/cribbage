@@ -1,16 +1,3 @@
-#!/usr/bin/env python3
-# -*- coding:utf-8 -*-
-
-# -----------
-# SPDX-License-Identifier: MIT
-# Copyright (c) 2021 Troy Williams
-
-# uuid:   060527ea-d69c-11eb-87bb-1b4177236484
-# author: Troy Williams
-# email:  troy.williams@bluebill.net
-# date:   2021-06-26
-# -----------
-
 """
 """
 

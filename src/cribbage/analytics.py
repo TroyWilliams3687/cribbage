@@ -1,16 +1,3 @@
-#!/usr/bin/env python3
-# -*- coding:utf-8 -*-
-
-# -----------
-# SPDX-License-Identifier: MIT
-# Copyright (c) 2021 Troy Williams
-
-# uuid:
-# author: Troy Williams
-# email:  troy.williams@bluebill.net
-# date:
-# -----------
-
 """
 A module containing advanced methods for the game of cribbage
 """
