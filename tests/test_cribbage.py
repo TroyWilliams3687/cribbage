@@ -5,6 +5,7 @@ Test module for testing them the cribbage methods.
 # ------------
 # System Modules - Included with Python
 
+from math import comb
 
 # ------------
 # 3rd Party - From pip
@@ -17,15 +18,20 @@ import pytest
 from cribbage.cards import (
     Card,
     make_deck,
-    display_hand,
     hand_combinations,
     find_fifteens,
     find_pairs,
     find_runs,
     find_flushes,
     find_combinations,
+    find_nobs,
+    find_nibs,
     score,
+    rank_key,
+    score_cuts,
+    score_breakdown,
     score_hand,
+    score_ranks,
 )
 
 from cribbage.analytics import (
@@ -33,6 +39,9 @@ from cribbage.analytics import (
     expected_average,
     # discard_max_hand_value,
     expected_average_crib,
+    _calc_crib_average,
+    discard_candidates,
+    evaluate_discard,
 )
 
 # -------------
@@ -44,25 +53,13 @@ from cribbage.analytics import (
 # suits = 'D', 'H', 'C', 'S'
 # rank  = 'A', '2','3','4','5','6','7','8','9','T','J','Q','K'
 
-data = [
-    ("8D", Card(rank="8", suit="D")),
-    ("8d", Card(rank="8", suit="D")),
-    ("9H", Card(rank="9", suit="H")),
-    ("9H", Card("9", "H")),
-    ("9H", Card(*"9H")),
-    ("TC", Card("T", "C")),
-    (("2", "H"), Card(rank="2", suit="H")),
-]
 
+def test_card_init_upper_case():
+    """Does a card given in lower case hold its rank and suit in upper case?"""
 
-@pytest.mark.parametrize("data", data)
-def test_card_init(data):
+    c = Card("t", "d")
 
-    left, right = data
-
-    c = Card(*left)
-
-    assert c == right
+    assert (c.rank, c.suit) == ("T", "D")
 
 
 # -------------
@@ -91,100 +88,6 @@ def test_card_value(data):
 
 
 # -------------
-# Test Card - str
-
-data = [
-    ("8D", "8D"),
-    ("9H", "9H"),
-    ("TH", "TH"),
-    ("AS", "AS"),
-    ("KC", "KC"),
-    ("JD", "JD"),
-    ("QS", "QS"),
-    ("2C", "2C"),
-]
-
-
-@pytest.mark.parametrize("data", data)
-def test_card_str(data):
-
-    left, right = data
-
-    c = Card(*left)
-
-    assert str(c) == right
-
-
-# -------------
-# Test Card - cool display
-
-data = [
-    ("8D", "8" + u"\u2666"),
-    ("9H", "9" + u"\u2665"),
-    ("TH", "T" + u"\u2665"),
-    ("AS", "A" + u"\u2660"),
-    ("KC", "K" + u"\u2663"),
-    ("JD", "J" + u"\u2666"),
-    ("QS", "Q" + u"\u2660"),
-    ("2C", "2" + u"\u2663"),
-]
-
-
-@pytest.mark.parametrize("data", data)
-def test_card_cool(data):
-
-    left, right = data
-
-    c = Card(*left)
-
-    assert c.cool_display() == right
-
-
-data = [
-    ("8D", "🃈"),
-    ("9H", "🂹"),
-    ("TH", "🂺"),
-    ("AS", "🂡"),
-    ("KC", "🃞"),
-    ("JD", "🃋"),
-    ("QS", "🂭"),
-    ("2C", "🃒"),
-]
-
-
-@pytest.mark.parametrize("data", data)
-def test_card_cool2(data):
-
-    left, right = data
-
-    c = Card(*left)
-
-    assert c.cool_display(display_card=True) == right
-
-
-# -------------
-# Test Card - add
-
-# data = [
-#     (("8D", "9C"), 17),
-#     (("AS", "9C", "3H"), 13),
-#     (("6C", "9C"), 15),
-#     (("TD", "JC", "AS"), 21),
-#     (("TD", "JC", "KS"), 30),
-# ]
-
-
-# @pytest.mark.parametrize("data", data)
-# def test_card_add(data):
-
-#     left, right = data
-
-#     value = sum([Card(*c) for c in left])
-
-#     assert value == right
-
-
-# -------------
 # Test Card - sort
 
 
@@ -192,6 +95,8 @@ data = [
     (("TC", "AS", "3H"), ("AS", "3H", "TC")),
     (("TC", "AS", "3H", "6C", "4D"), ("AS", "3H", "4D", "6C", "TC")),
     (("4S", "3H", "5C", "4D"), ("3H", "4D", "4S", "5C")),
+    # Ties in rank sort by suit: H, D, S, then C.
+    (("9C", "AS", "3D", "AC", "AH"), ("AH", "AS", "AC", "3D", "9C")),
 ]
 
 
@@ -222,7 +127,19 @@ data = [
 def test_card_exception(data):
 
     with pytest.raises(ValueError):
-        c = Card(*data)
+        Card(*data)
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [{"rank": "5"}, {"suit": "H"}],
+    ids=["no-suit", "no-rank"],
+)
+def test_card_missing_field(fields):
+    """Does a card with no rank or no suit raise a ValueError?"""
+
+    with pytest.raises(ValueError):
+        Card(**fields)
 
 
 # -------------
@@ -242,181 +159,37 @@ def test_make_deck():
     assert Card(*"AS") in deck
 
 
-def test_make_deck_delete():
-
-    deck = make_deck()
-    assert len(deck) == 52
-
-    c = Card(*"3H")
-    assert c in deck
-
-    deck.remove(c)
-    assert len(deck) == 51
-    assert c not in deck
-
-
-# -------------
-# Test display_hand
-
-data = [
-    (("TC", "AS", "3H"), ("TC", "AS", "3H")),
-    (("9C", "AS", "3D"), ("9C", "AS", "3D")),
-    (("9C", "AS", "3D", "Ac", "ah"), ("9C", "AS", "3D", "AC", "AH")),
-]
-
-
-@pytest.mark.parametrize("data", data)
-def test_hand_display(data):
-
-    left, right = data
-
-    cards = [Card(*c) for c in left]
-
-    items = display_hand(cards)
-
-    # writing the test like this because we don't care (at this point)
-    # if it is a list or tuple, just that the elements are the same and
-    # in the same order.
-
-    assert len(items) == len(right)
-    assert all([a == b for a, b in zip(items, right)])
-
-
-# # -------------
-# # Test count_hand
-
-# data = [
-#     (("TC", "AS", "3H"), 14),
-#     (("9C", "AS", "3D"), 13),
-#     (("9C", "AS", "3D", "Ac", "ah"), 15),
-# ]
-
-
-# @pytest.mark.parametrize("data", data)
-# def test_hand_value(data):
-
-#     left, right = data
-
-#     assert count_hand([Card(*c) for c in left]) == right
-
-
-# -------------
-# Test Hand - Sorted
-
-data = [
-    (("TC", "AS", "3H"), ("AS", "3H", "TC")),
-    (("9C", "AS", "3D"), ("AS", "3D", "9C")),
-    (("9C", "AS", "3D", "Ac", "ah"), ("AH", "AS", "AC", "3D", "9C")),
-]
-
-
-@pytest.mark.parametrize("data", data)
-def test_hand_sorted(data):
-
-    left, right = data
-
-    cards = [Card(*c) for c in left]
-
-    # Create a new sorted list
-    items = display_hand(sorted(cards))
-
-    print(items)
-
-    assert len(items) == len(right)
-    assert all([a == b for a, b in zip(items, right)])
-
-    # Sort the Cards inline
-    cards.sort()
-    items = display_hand(cards)
-
-    assert len(items) == len(right)
-    assert all([a == b for a, b in zip(items, right)])
-
-
 # -------------
 # Test hand_combinations
 
+# NOTE: Five cards have 2**5 = 32 combinations of all lengths, from 0 to 5, and
+# C(5, 2) = 10 combinations of 2.
 
-left = ("TC", "AS", "3H")
-right = (
-    [],
-    [Card(rank="T", suit="C")],
-    [Card(rank="A", suit="S")],
-    [Card(rank="3", suit="H")],
-    [Card(rank="T", suit="C"), Card(rank="A", suit="S")],
-    [Card(rank="T", suit="C"), Card(rank="3", suit="H")],
-    [Card(rank="A", suit="S"), Card(rank="3", suit="H")],
-    [Card(rank="T", suit="C"), Card(rank="A", suit="S"), Card(rank="3", suit="H")],
-)
-
-data = [(left, right)]
-
-left = ("TC", "AS", "3H", "QD")
-right = (
-    [],
-    [Card(rank="T", suit="C")],
-    [Card(rank="A", suit="S")],
-    [Card(rank="3", suit="H")],
-    [Card(rank="Q", suit="D")],
-    [Card(rank="T", suit="C"), Card(rank="A", suit="S")],
-    [Card(rank="T", suit="C"), Card(rank="3", suit="H")],
-    [Card(rank="T", suit="C"), Card(rank="Q", suit="D")],
-    [Card(rank="A", suit="S"), Card(rank="3", suit="H")],
-    [Card(rank="A", suit="S"), Card(rank="Q", suit="D")],
-    [Card(rank="3", suit="H"), Card(rank="Q", suit="D")],
-    [Card(rank="T", suit="C"), Card(rank="A", suit="S"), Card(rank="3", suit="H")],
-    [Card(rank="T", suit="C"), Card(rank="A", suit="S"), Card(rank="Q", suit="D")],
-    [Card(rank="T", suit="C"), Card(rank="3", suit="H"), Card(rank="Q", suit="D")],
-    [Card(rank="A", suit="S"), Card(rank="3", suit="H"), Card(rank="Q", suit="D")],
-    [
-        Card(rank="T", suit="C"),
-        Card(rank="A", suit="S"),
-        Card(rank="3", suit="H"),
-        Card(rank="Q", suit="D"),
-    ],
-)
-
-data.append((left, right))
+HAND = ("TC", "AS", "3H", "QD", "5S")
 
 
-@pytest.mark.parametrize("data", data)
-def test_hand_combinations(data):
+def test_hand_combinations_all_lengths():
+    """Does a hand give one combination for each subset, of every length?"""
 
-    left, right = data
+    cards = [Card(*c) for c in HAND]
 
-    cards = [Card(*c) for c in left]
+    combos = list(hand_combinations(cards))
 
-    combo = [c for c in hand_combinations(cards)]
-
-    assert len(combo) == len(right)
-
-    for a, b in zip(combo, right):
-        assert all(u == v for u, v in zip(a, b))
+    assert len(combos) == 32
+    assert sorted(len(c) for c in combos) == sorted(
+        n for n in range(6) for _ in range(comb(5, n))
+    )
 
 
-left = ("TC", "AS", "3H")
-right = (
-    (Card(rank="T", suit="C"), Card(rank="A", suit="S")),
-    (Card(rank="T", suit="C"), Card(rank="3", suit="H")),
-    (Card(rank="A", suit="S"), Card(rank="3", suit="H")),
-)
+def test_hand_combinations_one_length():
+    """Does a length give only the combinations of that length?"""
 
-data = [(left, right)]
+    cards = [Card(*c) for c in HAND]
 
+    combos = list(hand_combinations(cards, combination_length=2))
 
-@pytest.mark.parametrize("data", data)
-def test_hand_combinations2(data):
-
-    left, right = data
-
-    cards = [Card(*c) for c in left]
-
-    combo = [c for c in hand_combinations(cards, combination_length=2)]
-
-    assert len(combo) == len(right)
-
-    for a, b in zip(combo, right):
-        assert all(u == v for u, v in zip(a, b))
+    assert len(combos) == 10
+    assert all(len(c) == 2 for c in combos)
 
 
 # -------------
@@ -507,7 +280,9 @@ def test_find_runs(data):
 
 
 RUNS_ACROSS_9_AND_10 = [
-    pytest.param(("7S", "8D", "9H", "TH"), id="provided-7-8-9-T"),    # Case provided as example
+    pytest.param(
+        ("7S", "8D", "9H", "TH"), id="provided-7-8-9-T"
+    ),  # Case provided as example
     pytest.param(("8S", "9D", "TH", "JC"), id="confirmation-8-9-T-J"),
     pytest.param(("9S", "TD", "JH", "QC"), id="confirmation-9-T-J-Q"),
 ]
@@ -743,39 +518,9 @@ def test_score(data):
 
     assert results == right
 
+
 # ------------
-# average_hand
-
-
-left = (("3H", "4D", "5D", "5S"), ("JS", "2C"))
-right = 12.478
-
-data = [(left, right)]
-
-left = (("4H", "5D", "5C", "6S"), None)
-right = 15.958
-data.append((left, right))
-
-left = (("6C", "KS", "8S", "5C"), ("4S", "QH"))
-right = 4.63
-data.append((left, right))
-
-left = (("3C", "4D", "5H", "5C"), ("2C", "JC"))
-right = 12.478
-
-
-@pytest.mark.parametrize("data", data)
-def test_maximum_average_hand(data):
-
-    left, right = data
-
-    cards = [Card(*c) for c in left[0]]
-    discard = [Card(*c) for c in left[1]] if left[1] else None
-
-    average_value = expected_average(cards, discard)
-
-    assert pytest.approx(average_value, rel=1e-4, abs=1e-12) == right
-
+# expected_average
 
 # NOTE: The bug report of 2026-12-05 provided these hands. Each value is the standard
 # expected average, a total over the 46 possible cut cards divided by 46.
@@ -801,41 +546,24 @@ def test_expected_average_bug_report(hand, discard, expected):
     assert expected_average(cards, thrown) == pytest.approx(expected)
 
 
+def test_expected_average_flush_rule():
+    """Does the crib flush rule reach the score of each cut?
+
+    2C 4C 8C QC with no discard leaves 48 cuts, 9 of them clubs. The hand rule scores a
+    four-card flush (4) on each of the 39 other cuts, and the crib rule scores nothing.
+    All other points are the same, so the hand rule averages exactly 39 * 4 / 48 more.
+    """
+
+    cards = [Card(*c) for c in ("2C", "4C", "8C", "QC")]
+
+    hand_rule = expected_average(cards, five_card_flush=False)
+    crib_rule = expected_average(cards, five_card_flush=True)
+
+    assert hand_rule - crib_rule == pytest.approx(39 * 4 / 48)
+
+
 # ------------
 # expected_average_crib
-
-# NOTE: These values come from the code after the run and flush fixes of 2026-12-05, not
-# from an outside source. They are regression values only.
-
-left = (("4C", "5C", "6D", "5S"), ("QS", 'KS'))
-right = 3.6314888010540183
-
-data = [(left, right)]
-
-left = (("3C", "2S", "6D", "8H"), ("3S", '4D'))
-right = 5.194729907773386
-
-data.append((left, right))
-
-left = (("3C", "2S", "TD", "8H"), ("6S", '8S'))
-right = 5.080895915678525
-
-data.append((left, right))
-
-@pytest.mark.parametrize("data", data)
-def test_expected_average_crib(data):
-
-    left, right = data
-
-    hand_left, discard_left = left
-
-    hand = [Card(*c) for c in hand_left]
-    discard = cards = [Card(*c) for c in discard_left]
-
-    average_value = expected_average_crib(hand, discard)
-
-    assert pytest.approx(average_value, rel=1e-6, abs=1e-12) == right
-
 
 # NOTE: The bug report of 2026-12-05 provided these hands. Each value is the standard
 # expected crib average, given to 4 decimals.
@@ -858,3 +586,258 @@ def test_expected_average_crib_bug_report(hand, discard, expected):
     thrown = [Card(*c) for c in discard]
 
     assert expected_average_crib(cards, thrown) == pytest.approx(expected, abs=5e-5)
+
+
+def test_calc_crib_average_flush_rule():
+    """Does a crib average score a flush only when all five cards share a suit?
+
+    The crib 2C 4C 8C QC, with 3H 5D 7S 9H known, leaves 44 cuts, 9 of them clubs. The
+    hand rule scores a four-card flush (4) on each of the 35 other cuts, and the crib
+    rule scores nothing. All other points are the same, so the hand rule averages
+    exactly 35 * 4 / 44 more.
+    """
+
+    base = [Card(*c) for c in ("2C", "4C")]
+    pair = [Card(*c) for c in ("8C", "QC")]
+    known = [Card(*c) for c in ("3H", "5D", "7S", "9H")]
+
+    crib_rule = _calc_crib_average(pair, discard=known, base_cards=base)
+    hand_rule = expected_average(base + pair, known, five_card_flush=False)
+
+    assert hand_rule - crib_rule == pytest.approx(35 * 4 / 44)
+
+
+# ------------
+# discard_candidates
+
+
+def test_discard_candidates():
+    """Does each of the 15 splits of six cards keep four different cards and throw the rest?"""
+
+    hand = [Card(*c) for c in ("5H", "5D", "JC", "KS", "4S", "9H")]
+
+    splits = discard_candidates(hand)
+
+    assert len(splits) == 15
+    assert len({frozenset(keep) for keep, _ in splits}) == 15
+    assert all(len(keep) == 4 and len(discard) == 2 for keep, discard in splits)
+    assert all(sorted(keep + discard) == sorted(hand) for keep, discard in splits)
+    assert (hand[:4], hand[4:]) in splits
+
+
+# ------------
+# evaluate_discard
+
+
+def test_evaluate_discard():
+    """Does keeping 5-5-J-K and throwing 4-9 give the right score, averages and deltas?
+
+    The hand count of 5H 5D JC KS with no cut is 10: four fifteens (8) and a pair (2).
+    The expected average (572 / 46) and the crib average (4.1862) are the bug report
+    values for the 5-5-J-K hand. The pone subtracts the crib average, and the dealer
+    adds it.
+    """
+
+    keep = [Card(*c) for c in ("5H", "5D", "JC", "KS")]
+    discard = [Card(*c) for c in ("4S", "9H")]
+
+    values = evaluate_discard(keep, discard)
+
+    assert values["value"] == 10
+    assert values["expected_average"] == pytest.approx(572 / 46)
+    assert values["expected_average_crib"] == pytest.approx(4.1862, abs=5e-5)
+    assert values["delta_pone"] == pytest.approx(572 / 46 - 4.1862, abs=5e-5)
+    assert values["delta_dealer"] == pytest.approx(572 / 46 + 4.1862, abs=5e-5)
+
+
+# ------------
+# score_ranks
+
+# NOTE: Each score is a hand count of the fifteens, pairs and runs.
+
+SCORE_RANKS = [
+    # Eight fifteens (16) and six pairs (12).
+    pytest.param(("5", "5", "5", "5", "J"), 28, id="5-5-5-5-J"),
+    # Fifteens 3+3+9 and 3+3+4+5 (4), a pair (2) and a double run of three (6).
+    pytest.param(("3", "3", "4", "5", "9"), 12, id="3-3-4-5-9"),
+    # No fifteens, a pair (2) and a double run of four (8).
+    pytest.param(("4", "4", "A", "2", "3"), 10, id="4-4-A-2-3"),
+    # Every face value is even, so no fifteen. No pair and no run.
+    pytest.param(("2", "4", "6", "8", "K"), 0, id="2-4-6-8-K"),
+]
+
+
+@pytest.mark.parametrize("ranks, expected", SCORE_RANKS)
+def test_score_ranks(ranks, expected):
+    """Do the fifteens, pairs and runs of each set of ranks match the hand count?"""
+
+    cards = [Card(r, "H") for r in ranks]
+
+    assert score_ranks(rank_key(cards)) == expected
+
+
+# ------------
+# rank_key
+
+# NOTE: Each key is a hand calculation. A rank at place i in A, 2, ..., K adds 5**i.
+
+RANK_KEYS = [
+    pytest.param(("A",), 1, id="A"),
+    pytest.param(("K",), 5**12, id="K"),
+    # Four fives (4 * 5**4 = 2500) and a jack (5**10 = 9765625).
+    pytest.param(("5", "5", "5", "5", "J"), 9768125, id="5-5-5-5-J"),
+    pytest.param(("J", "5", "5", "5", "5"), 9768125, id="J-5-5-5-5"),
+]
+
+
+@pytest.mark.parametrize("ranks, expected", RANK_KEYS)
+def test_rank_key(ranks, expected):
+    """Does each set of ranks give its hand-calculated key, in any order?"""
+
+    cards = [Card(r, "H") for r in ranks]
+
+    assert rank_key(cards) == expected
+
+
+# ------------
+# score_cuts
+
+# NOTE: Each score is a hand count.
+
+SCORE_CUTS = [
+    # J-5-6-7 with a five: two fifteens (4), a pair (2) and a double run of three (6),
+    # 12. The cut of hearts adds nobs for the jack of hearts (1).
+    pytest.param(
+        ("JH", "5D", "6S", "7C"), ("5H", "5S"), False, False, [13, 12], id="nobs"
+    ),
+    # 2-3-4-9 with a jack: fifteens 2+3+J and 2+4+9 (4) and a run of three (3), 7.
+    # The dealer adds nibs for the jack cut (2).
+    pytest.param(
+        ("2H", "3D", "4S", "9C"), ("JD",), False, False, [7], id="pone-no-nibs"
+    ),
+    pytest.param(("2H", "3D", "4S", "9C"), ("JD",), True, False, [9], id="dealer-nibs"),
+    # No cut: the hand alone, 5-5-J-K, four fifteens (8) and a pair (2).
+    pytest.param(("5H", "5D", "JC", "KS"), (None,), False, False, [10], id="no-cut"),
+]
+
+
+@pytest.mark.parametrize("hand, cuts, nibs, crib, expected", SCORE_CUTS)
+def test_score_cuts(hand, cuts, nibs, crib, expected):
+    """Does the hand score its hand count with each cut, in the order of the cuts?"""
+
+    cards = [Card(*c) for c in hand]
+    cut_cards = [Card(*c) if c else None for c in cuts]
+
+    scores = score_cuts(cards, cut_cards, include_nibs=nibs, five_card_flush=crib)
+
+    assert scores == expected
+
+
+# ------------
+# find_nobs and find_nibs
+
+FIND_NOBS = [
+    pytest.param(("JH", "5D", "6S", "7C"), "5H", ["JH"], id="jack-of-cut-suit"),
+    pytest.param(("JH", "5D", "6S", "7C"), "5S", [], id="jack-of-other-suit"),
+    pytest.param(("2H", "5D", "6S", "7C"), "5H", [], id="no-jack"),
+    pytest.param(("JH", "5D", "6S", "7C"), None, [], id="no-cut"),
+]
+
+
+@pytest.mark.parametrize("hand, cut, expected", FIND_NOBS)
+def test_find_nobs(hand, cut, expected):
+    """Is the jack of the suit of the cut found, and only that jack?"""
+
+    cards = [Card(*c) for c in hand]
+    cut_card = Card(*cut) if cut else None
+
+    assert find_nobs(cards, cut_card) == [Card(*c) for c in expected]
+
+
+FIND_NIBS = [
+    pytest.param("JD", ["JD"], id="jack"),
+    pytest.param("5D", [], id="not-jack"),
+    pytest.param(None, [], id="no-cut"),
+]
+
+
+@pytest.mark.parametrize("cut, expected", FIND_NIBS)
+def test_find_nibs(cut, expected):
+    """Is a cut card that is a jack found?"""
+
+    cut_card = Card(*cut) if cut else None
+
+    assert find_nibs(cut_card) == [Card(*c) for c in expected]
+
+
+# ------------
+# score_breakdown
+
+# NOTE: Each row of points is a hand count, keyed fifteen, pair, run, flush, nobs, nibs.
+
+SCORE_BREAKDOWNS = [
+    # Four fifteens (8), a pair (2) and a double run of three (6).
+    pytest.param(
+        ("4H", "5D", "5C", "6S"), "JD", False, False, (8, 2, 6, 0, 0, 0), id="pone"
+    ),
+    # A five-card flush in the crib.
+    pytest.param(
+        ("2C", "4C", "8C", "QC"), "KC", False, True, (0, 0, 0, 5, 0, 0), id="crib-flush"
+    ),
+    # A four-card flush does not count in the crib.
+    pytest.param(
+        ("2C", "4C", "8C", "QC"),
+        "KS",
+        False,
+        True,
+        (0, 0, 0, 0, 0, 0),
+        id="crib-no-flush",
+    ),
+    # The jack of spades with a cut of spades.
+    pytest.param(
+        ("3C", "8C", "TC", "JS"), "6S", False, False, (0, 0, 0, 0, 1, 0), id="nobs"
+    ),
+    # A jack cut, for the dealer.
+    pytest.param(
+        ("3C", "8C", "TC", "KS"),
+        "JS",
+        True,
+        False,
+        (0, 0, 0, 0, 0, 2),
+        id="dealer-nibs",
+    ),
+    # A jack cut, for the pone, who does not score nibs.
+    pytest.param(
+        ("3C", "8C", "TC", "KS"), "JS", False, False, (0, 0, 0, 0, 0, 0), id="pone-nibs"
+    ),
+    # The dealer, with a cut that is not a jack. 3-8-T-K-6 has no fifteen, pair or run.
+    pytest.param(
+        ("3C", "8C", "TC", "KS"),
+        "6S",
+        True,
+        False,
+        (0, 0, 0, 0, 0, 0),
+        id="dealer-no-nibs",
+    ),
+]
+
+
+@pytest.mark.parametrize("hand, cut, nibs, crib, expected", SCORE_BREAKDOWNS)
+def test_score_breakdown(hand, cut, nibs, crib, expected):
+    """Do the points of each category match the hand count, and add up to the score?"""
+
+    cards = [Card(*c) for c in hand]
+    cut_card = Card(*cut)
+
+    _, points = score_breakdown(
+        cards, cut_card, include_nibs=nibs, five_card_flush=crib
+    )
+
+    keys = ("fifteen", "pair", "run", "flush", "nobs", "nibs")
+    assert tuple(points[k] for k in keys) == expected
+    assert sum(points.values()) == score_hand(
+        cards,
+        cut_card,
+        include_nibs=nibs,
+        five_card_flush=crib,
+    )

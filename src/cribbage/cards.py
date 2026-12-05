@@ -10,6 +10,7 @@ Cribbage Scoring - <https://en.wikipedia.org/wiki/Rules_of_cribbage>
 # System Modules - Included with Python
 
 from dataclasses import dataclass
+from functools import cache
 from operator import methodcaller
 
 from itertools import (
@@ -27,7 +28,6 @@ from itertools import (
 
 
 # -------------
-
 
 
 # Shared tuple that stores the card ranks
@@ -49,6 +49,34 @@ RANKS = (
 
 # shared tuple that stores the card suits
 SUITS = ("D", "H", "C", "S")
+
+# The sort values of the ranks and suits, for Card.sort_value
+RANK_SORT = {
+    "A": 1,
+    "2": 2,
+    "3": 3,
+    "4": 4,
+    "5": 5,
+    "6": 6,
+    "7": 7,
+    "8": 8,
+    "9": 9,
+    "T": 10,
+    "J": 11,
+    "Q": 12,
+    "K": 13,
+}
+
+SUIT_SORT = {
+    "H": 0,
+    "D": 100,
+    "S": 200,
+    "C": 300,
+}
+
+# The code of each rank in a rank_key: 5 to the power of its place in RANKS. A hand
+# holds at most 4 cards of one rank, so each base-5 digit of a key counts one rank.
+RANK_CODE = {rank: 5**i for i, rank in enumerate(RANKS)}
 
 SUIT_SYMBOLS = {
     "C": "♣",  # u'\u2663',
@@ -202,11 +230,9 @@ class Card:
             return str(self)
 
         if display_card:
-
             return CARD_SYMBOLS[self.rank + self.suit]
 
         else:
-
             return self.rank + SUIT_SYMBOLS[self.suit]
 
     def face_value(self) -> int:
@@ -248,7 +274,7 @@ class Card:
         else:
             return int(self.rank)
 
-    def sort_value(self, component='all', **kwargs):
+    def sort_value(self, component="all", **kwargs):
         """
         In most card games, sorting cards is not necessarily based on
         the face value of the card. This method will define the sort
@@ -280,10 +306,8 @@ class Card:
 
         component:str
             - A string indicting the sort value to return
-            - 'all' - a tuple containing the rank value and the suit value
             - 'rank' - the rank value
-            - 'suit' - the suit value
-            - if a value is passed that isn't recognized an ValueError is raised
+            - any other value - a tuple containing the rank value and the suit value
 
         # NOTE
 
@@ -293,40 +317,10 @@ class Card:
 
         """
 
-        RANK_SORT = {
-            "A": 1,
-            "2": 2,
-            "3": 3,
-            "4": 4,
-            "5": 5,
-            "6": 6,
-            "7": 7,
-            "8": 8,
-            "9": 9,
-            "T": 10,
-            "J": 11,
-            "Q": 12,
-            "K": 13,
-        }
-
-        SUIT_SORT = {
-            "H": 0,
-            "D": 100,
-            "S": 200,
-            "C": 300,
-        }
-
-        if component == 'all':
-            return (RANK_SORT[self.rank], SUIT_SORT[self.suit])
-
-        elif component == 'rank':
+        if component == "rank":
             return RANK_SORT[self.rank]
 
-        elif component == 'suit':
-            return SUIT_SORT[self.suit]
-
-        else:
-            raise ValueError(f'component={component} is not a valid option! Choose one of: `all`, `rank` or `suit`.')
+        return (RANK_SORT[self.rank], SUIT_SORT[self.suit])
 
     def __lt__(self, other):
         """
@@ -372,6 +366,11 @@ def make_deck():
     return [Card(*p) for p in product(RANKS, SUITS)]
 
 
+# The 52 cards in the order of make_deck, built once. A tuple, so no caller can change
+# it.
+DECK = tuple(make_deck())
+
+
 def display_hand(
     hand,
     cool=False,
@@ -415,7 +414,8 @@ def display_hand(
     else:
         result = [str(card) for card in hand]
 
-    return ', '.join(result) if kwargs.get('as_string', False) else result
+    return ", ".join(result) if kwargs.get("as_string", False) else result
+
 
 def hand_combinations(hand, combination_length=None):
     """
@@ -457,7 +457,6 @@ def hand_combinations(hand, combination_length=None):
     """
 
     if combination_length:
-
         # From this hand, generate a list of all hands of length
         # count
 
@@ -567,7 +566,6 @@ def find_runs(hand):
     for combo in chain.from_iterable(
         combinations(hand, r) for r in range(3, len(hand) + 1)
     ):
-
         # The groupby method works by using the enumeration and
         # iterating through all the items in the list. It looks for
         # constant distance between the enumeration value and the list
@@ -596,13 +594,10 @@ def find_runs(hand):
         # We need to sort the combos, by ranks, otherwise the groupby will not work properly
         # NOTE: Runs/Straights are not dependent on suits
 
-
-
         for k, g in groupby(
-            enumerate(sorted(combo, key=methodcaller('sort_value', 'rank'))),
-            lambda x: x[0] - x[1].sort_value(component='rank'),
+            enumerate(sorted(combo, key=methodcaller("sort_value", "rank"))),
+            lambda x: x[0] - x[1].sort_value(component="rank"),
         ):
-
             values = list(g)
 
             # We need at least 3 cards to make a run
@@ -615,7 +610,7 @@ def find_runs(hand):
             candidate = set(cards)
 
             # Is this run a subset of an existing run
-            if any([candidate.issubset(s) for s in runs]):
+            if any(candidate.issubset(s) for s in runs):
                 continue
 
             # Is this run a superset of an existing run
@@ -628,11 +623,12 @@ def find_runs(hand):
 
                 runs = [r for r, t in zip(runs, l) if not t]
 
-            if candidate not in runs:
-                runs.append(candidate)
+            # A candidate equal to a run already found is a subset of it, and was skipped
+            # above.
+            runs.append(candidate)
 
-    # Convert the sets to list and sort by rank so we can see the runs
-    return [sorted(list(r), key=methodcaller('sort_value', 'rank')) for r in runs]
+    # Sort each run by rank, so we can see the runs
+    return [sorted(r, key=methodcaller("sort_value", "rank")) for r in runs]
 
 
 def find_flushes(hand, cut):
@@ -669,6 +665,63 @@ def find_flushes(hand, cut):
         return hand + [cut]
 
     return list(hand)
+
+
+def find_nobs(hand, cut):
+    """Find the jack in the hand (hand) of the same suit as the cut card (cut).
+
+    Returns:
+        A list of the jack, or an empty list. A cut of None gives an empty list.
+    """
+
+    if not cut:
+        return []
+
+    return [c for c in hand if c.suit == cut.suit and c.rank == "J"]
+
+
+def find_nibs(cut):
+    """Find a cut card (cut) that is a jack.
+
+    Returns:
+        A list of the cut card, or an empty list.
+    """
+
+    return [cut] if cut and cut.rank == "J" else []
+
+
+def rank_key(cards):
+    """Encode the ranks of the cards (cards) as one integer, for score_ranks.
+
+    Each rank adds its value in RANK_CODE, so each base-5 digit counts one rank. The
+    order of the cards does not change the key.
+    """
+
+    return sum(RANK_CODE[c.rank] for c in cards)
+
+
+@cache
+def score_ranks(key):
+    """Score the fifteens, pairs and runs of cards with the ranks in a key (key).
+
+    These points depend on the ranks alone, not on the suits.
+
+    Args:
+        key: The ranks of the cards, as rank_key encodes them.
+    """
+
+    # Read each base-5 digit of the key as the count of one rank.
+    ranks = [r for i, r in enumerate(RANKS) for _ in range(key // 5**i % 5)]
+
+    # Stand-in cards. Each copy of a rank takes a different suit, so that no two cards
+    # are equal.
+    cards = [Card(rank, SUITS[ranks[:i].count(rank)]) for i, rank in enumerate(ranks)]
+
+    fifteens = sum(1 for _ in find_fifteens(cards))
+    pairs = sum(1 for _ in find_pairs(cards))
+    runs = sum(len(r) for r in find_runs(cards))
+
+    return 2 * fifteens + 2 * pairs + runs
 
 
 def find_combinations(hand, cut):
@@ -729,10 +782,8 @@ def find_combinations(hand, cut):
         "pair": list(find_pairs(full_hand)),
         "run": list(find_runs(full_hand)),
         "flush": find_flushes(hand, cut),
-        "nobs": [c for c in hand if c.suit == cut.suit and c.rank == "J"]
-        if cut
-        else [],
-        "nibs": [cut] if cut and cut.rank == "J" else [],
+        "nobs": find_nobs(hand, cut),
+        "nibs": find_nibs(cut),
     }
 
 
@@ -818,132 +869,98 @@ def score_hand(
 
     """
 
-    hands = find_combinations(hand, cut)
-    hand_scores = score(hands)
-
-    # The crib scores a flush only when all 5 cards share a suit (4 crib
-    # cards + cut). A hand uses the value of hand_scores directly.
-    flush = hand_scores["flush"]
-
-    if five_card_flush and flush != 5:
-        flush = 0
-
-    # calculate the total excluding the nibs and flush
-    total = sum([v for k, v in hand_scores.items() if k not in ["nibs", "flush"]])
-
-    # add the flush separately based on the flush calculation above.
-    total += flush
-
-    # Are we counting the dealer hand?
-    if include_nibs:
-        total += hand_scores["nibs"]
-
-    return total
+    return score_cuts(
+        hand,
+        [cut],
+        include_nibs=include_nibs,
+        five_card_flush=five_card_flush,
+    )[0]
 
 
-def score_hand_breakdown(
-    hand,
-    cut,
-    include_nibs=False,
-    five_card_flush=False,
-    **kwargs,
-):
-    """
-    Score the hand and display the results. by
+def score_cuts(hand, cuts, *, include_nibs, five_card_flush):
+    """Score a hand (hand) with each cut card in cuts.
 
-    # Parameters
+    Args:
+        hand: The four cards of the hand.
+        cuts: The cut cards. A cut of None scores the hand alone.
+        include_nibs: Add 2 for a cut that is a jack. Only the dealer scores it.
+        five_card_flush: Score a flush only when all five cards share a suit, as for a
+            crib.
 
-    hand:Hand
-        - The hand to score
-
-    cut:Card
-        - The cut card to score with the hand
-
-    include_nibs:bool
-        - Include the calculation of nibs.
-        - Only dealer can claim this.
-        - DEFAULT - False
-
-    five_card_flush:bool
-        - Only count the flush if it is 5 cards.
-        - Only applied when counting the crib.
-        - DEFAULT - False
-
-    # Parameters (kwargs)
-
-    basic:bool
-        - Display the cards using letters for suits instead of symbols (♥,♦,♣,♠)
-        - DEFAULT - False
-
-    # Return
-
-    A list of strings representing the counts
-
+    Returns:
+        A list of the scores, one for each cut, in the order of cuts.
     """
 
-    basic = kwargs.get("basic", False)
+    # Fifteens, pairs and runs depend only on the ranks, so score_ranks caches them.
+    # The key of the hand is found once, and each cut adds its own code.
+    hand_key = rank_key(hand)
 
-    hands = find_combinations(hand, cut)
-    hand_scores = score(hands)
+    scores = []
+    for cut in cuts:
+        total = score_ranks(hand_key + RANK_CODE[cut.rank] if cut else hand_key)
+        total += flush_points(hand, cut, five_card_flush=five_card_flush)
+        total += len(find_nobs(hand, cut))
+        total += nibs_points(cut, include_nibs=include_nibs)
 
-    # The crib scores a flush only when all 5 cards share a suit (4 crib
-    # cards + cut). A hand uses the value of hand_scores directly.
-    flush = hand_scores["flush"]
+        scores.append(total)
 
+    return scores
+
+
+def flush_points(hand, cut, *, five_card_flush):
+    """Count the flush points of a hand (hand) with a cut card (cut).
+
+    Args:
+        hand: The four cards of the hand.
+        cut: The cut card, or None.
+        five_card_flush: Score a flush only when all five cards share a suit, as for a
+            crib.
+    """
+
+    flush = len(find_flushes(hand, cut))
+
+    # The crib scores a flush only when all 5 cards share a suit (4 crib cards and the
+    # cut).
     if five_card_flush and flush != 5:
-        flush = 0
+        return 0
 
-    # calculate the total excluding the nibs and flush
-    total = sum([v for k, v in hand_scores.items() if k not in ["nibs", "flush"]])
+    return flush
 
-    # add the flush separately based on the flush calculation above.
-    total += flush
 
-    # Are we counting the dealer hand?
-    if include_nibs:
-        total += hand_scores["nibs"]
+def nibs_points(cut, *, include_nibs):
+    """Count the nibs points of a cut card (cut): 2 for a jack, for the dealer only.
 
-    summary = [
-        f"Hand = {display_hand(hand, cool=(not basic), as_string=True)}",
-        f"Cut  = {cut.cool_display(basic=basic)}",
-        "------------------",
-        f'{len(hands["fifteen"])} Fifteens for {hand_scores["fifteen"]}',
-        f'{len(hands["pair"])} Pairs for    {hand_scores["pair"]}',
-        f'{len(hands["run"])} Runs for     {hand_scores["run"]}',
-        f"Flush for      {flush}",
-        f'Nobs for       {hand_scores["nobs"]}',
-        f'Nibs for       {hand_scores["nibs"] if include_nibs else 0}',
-        "------------------",
-        f"Total:         {total}",
-    ]
+    Args:
+        cut: The cut card, or None.
+        include_nibs: Score nibs. Only the dealer scores it.
+    """
 
-    if hands["fifteen"]:
+    if not include_nibs:
+        return 0
 
-        items = ["", "Fifteens:", ""]
+    return 2 * len(find_nibs(cut))
 
-        for i, f in enumerate(hands["fifteen"], start=1):
-            items.append(f"{i} - {display_hand(f, cool=(not basic), as_string=True)}")
 
-        summary.extend(items)
+def score_breakdown(hand, cut, *, include_nibs, five_card_flush):
+    """Score a hand (hand) with a cut card (cut), by category.
 
-    if hands["pair"]:
+    Args:
+        hand: The four cards of the hand.
+        cut: The cut card.
+        include_nibs: Score nibs. Only the dealer scores it.
+        five_card_flush: Score a flush only when all five cards share a suit, as for a
+            crib.
 
-        items = ["", "Pairs:", ""]
+    Returns:
+        A tuple of the combinations, as find_combinations returns them, and the points
+        of each category, keyed as find_combinations. The points add up to the score
+        of the hand.
+    """
 
-        for i, f in enumerate(hands["pair"], start=1):
-            items.append(f"{i}, {display_hand(f, cool=(not basic), as_string=True)}")
+    combinations = find_combinations(hand, cut)
 
-        summary.extend(items)
+    points = score(combinations)
+    points["flush"] = flush_points(hand, cut, five_card_flush=five_card_flush)
+    points["nibs"] = nibs_points(cut, include_nibs=include_nibs)
 
-    if hands["run"]:
-
-        items = ["", "Runs:", ""]
-
-        for i, f in enumerate(hands["run"], start=1):
-            items.append(f"{i} - {display_hand(f, cool=(not basic), as_string=True)}")
-
-        summary.extend(items)
-
-    summary.append("")
-
-    return summary
+    return combinations, points

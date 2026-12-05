@@ -1,5 +1,4 @@
-"""
-"""
+"""Score cribbage hands and choose discards from the command line."""
 
 # ------------
 # System Modules - Included with Python
@@ -19,14 +18,13 @@ import click
 
 from .cards import (
     score_hand,
-    score_hand_breakdown,
+    score_breakdown,
     Card,
     display_hand,
 )
 
 from .analytics import (
     expected_average,
-    expected_average_crib,
     discard_consider_all_combos,
 )
 
@@ -163,17 +161,69 @@ def score(*args, **kwargs):
 
     hand.sort()
 
-    # Count Everything -
-    results = score_hand_breakdown(
+    combinations, points = score_breakdown(
         hand,
         cut,
         include_nibs=kwargs["dealer"],
         five_card_flush=kwargs["crib"],
-        basic=kwargs.get('basic', False),
+    )
+
+    lines = format_breakdown(
+        hand,
+        cut,
+        combinations,
+        points,
+        basic=kwargs.get("basic", False),
     )
 
     click.echo()
-    click.echo("\n".join(results))
+    click.echo("\n".join(lines))
+
+
+def format_breakdown(hand, cut, combinations, points, basic=False):
+    """Form the lines that show the score of a hand, by category and in total.
+
+    Args:
+        hand: The four cards of the hand.
+        cut: The cut card.
+        combinations: The combinations, as score_breakdown returns them.
+        points: The points of each category, as score_breakdown returns them.
+        basic: Show the suits as letters, not symbols.
+    """
+
+    def show(cards):
+        return display_hand(cards, cool=(not basic), as_string=True)
+
+    lines = [
+        f"Hand = {show(hand)}",
+        f"Cut  = {cut.cool_display(basic=basic)}",
+        "------------------",
+        f"{len(combinations['fifteen'])} Fifteens for {points['fifteen']}",
+        f"{len(combinations['pair'])} Pairs for    {points['pair']}",
+        f"{len(combinations['run'])} Runs for     {points['run']}",
+        f"Flush for      {points['flush']}",
+        f"Nobs for       {points['nobs']}",
+        f"Nibs for       {points['nibs']}",
+        "------------------",
+        f"Total:         {sum(points.values())}",
+    ]
+
+    # List the cards of each fifteen, pair and run.
+    for key, title, separator in (
+        ("fifteen", "Fifteens:", " -"),
+        ("pair", "Pairs:", ","),
+        ("run", "Runs:", " -"),
+    ):
+        if combinations[key]:
+            lines.extend(["", title, ""])
+            lines.extend(
+                f"{i}{separator} {show(c)}"
+                for i, c in enumerate(combinations[key], start=1)
+            )
+
+    lines.append("")
+
+    return lines
 
 
 @main.command("average")
@@ -262,7 +312,13 @@ def write_message(message):
 
 
 def display_discard_results(results, processing_message, delta_key, **kwargs):
-    """ """
+    """Print a heading (processing_message), then one row for each result.
+
+    Args:
+        results: The results of discard_consider_all_combos, in the order to print.
+        processing_message: The heading.
+        delta_key: The key of the delta to print, delta_pone or delta_dealer.
+    """
 
     dp = kwargs.get("dp", 3)
     sp = kwargs.get("sp", 6)
@@ -270,7 +326,6 @@ def display_discard_results(results, processing_message, delta_key, **kwargs):
     click.echo(processing_message)
 
     for i, result in enumerate(results, start=1):
-
         message = [
             f"{i:>2} {display_hand(sorted(result['hand']), cool=True, as_string=True)} ({result['value']}); {display_hand(sorted(result['discard']), cool=True, as_string=True)}",
             f"EA = {result['expected_average']:>{sp}.{dp}f}",
@@ -353,19 +408,13 @@ def discard(*args, **kwargs):
 
     cards = [Card(*c) for c in kwargs["hand"]]
 
-    # do we have duplicate cards?
-    duplicates = set(cards)
-
-    if len(cards) != 6:
-        click.echo(f"6 Cards are required! Only {len(cards)} found.")
-        ctx.abort()
-
-    if len(duplicates) < len(cards):
-        click.echo(f"Duplicate Cards are not Allowed!")
+    # Click's nargs=6 already refuses any other number of cards.
+    if len(set(cards)) < len(cards):
+        click.echo("Duplicate Cards are not Allowed!")
         ctx.abort()
 
     # --------------
-    click.echo(f"Processing....")
+    click.echo("Processing....")
 
     cb = write_message if kwargs["verbose"] else None
 
@@ -375,7 +424,7 @@ def discard(*args, **kwargs):
 
     results_pone = sorted(
         results,
-        key=itemgetter('delta_pone'), #lambda x: x["delta_pone"],
+        key=itemgetter("delta_pone"),  # lambda x: x["delta_pone"],
         reverse=True,
     )
 
@@ -386,7 +435,7 @@ def discard(*args, **kwargs):
 
     results_dealer = sorted(
         results,
-        key=itemgetter('delta_dealer'), #lambda x: x["delta_dealer"],
+        key=itemgetter("delta_dealer"),  # lambda x: x["delta_dealer"],
         reverse=True,
     )
 
