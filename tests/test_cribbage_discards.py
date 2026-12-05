@@ -46,20 +46,24 @@ from statistics import mean
 
 # NOTE: Hand 01190 (A-A-4-5-Q-Q) is the worked example in the introduction, with all
 # eight unique keeps. Hand 00097 (A-A-A-2-3-9) is the example of a low relative
-# difference, with the two best keeps.
+# difference, with the two best keeps. Each row gives the hand number, the six cards of
+# the book, the four cards kept, the two tossed, the ranks of the toss and the average
+# hand of the book.
 
+# fmt: off
 MYERS_AVERAGE_HANDS = [
-    pytest.param("4C 5S QH QD", "AH AD", 8.17, id="01190-toss-A-A"),
-    pytest.param("AH 5S QH QD", "AD 4C", 7.70, id="01190-toss-A-4"),
-    pytest.param("AH 4C QH QD", "AD 5S", 7.70, id="01190-toss-A-5"),
-    pytest.param("AH 4C 5S QH", "AD QD", 7.00, id="01190-toss-A-Q"),
-    pytest.param("AH AD QH QD", "4C 5S", 5.48, id="01190-toss-4-5"),
-    pytest.param("AH AD 5S QH", "4C QD", 6.09, id="01190-toss-4-Q"),
-    pytest.param("AH AD 4C QH", "5S QD", 8.43, id="01190-toss-5-Q"),
-    pytest.param("AH AD 4C 5S", "QH QD", 6.04, id="01190-toss-Q-Q"),
-    pytest.param("AH AD AC 9D", "2S 3H", 7.61, id="00097-toss-2-3"),
-    pytest.param("AH AD 2S 3H", "AC 9D", 11.20, id="00097-toss-A-9"),
+    ("01190", "A-A-4-5-Q-Q", "4C 5S QH QD", "AH AD", "A-A",  8.17),
+    ("01190", "A-A-4-5-Q-Q", "AH 5S QH QD", "AD 4C", "A-4",  7.70),
+    ("01190", "A-A-4-5-Q-Q", "AH 4C QH QD", "AD 5S", "A-5",  7.70),
+    ("01190", "A-A-4-5-Q-Q", "AH 4C 5S QH", "AD QD", "A-Q",  7.00),
+    ("01190", "A-A-4-5-Q-Q", "AH AD QH QD", "4C 5S", "4-5",  5.48),
+    ("01190", "A-A-4-5-Q-Q", "AH AD 5S QH", "4C QD", "4-Q",  6.09),
+    ("01190", "A-A-4-5-Q-Q", "AH AD 4C QH", "5S QD", "5-Q",  8.43),
+    ("01190", "A-A-4-5-Q-Q", "AH AD 4C 5S", "QH QD", "Q-Q",  6.04),
+    ("00097", "A-A-A-2-3-9", "AH AD AC 9D", "2S 3H", "2-3",  7.61),
+    ("00097", "A-A-A-2-3-9", "AH AD 2S 3H", "AC 9D", "A-9", 11.20),
 ]
+# fmt: on
 
 # NOTE: The crib tables of the introduction, for hand 01190, keyed by the ranks of the
 # toss. Each entry holds the average crib of Hessel, Colvert and Rasmussen, in order.
@@ -134,9 +138,17 @@ MYERS_EXPECTED_AVERAGES = [
 # Functions
 
 
-@pytest.mark.parametrize("keep, toss, book", MYERS_AVERAGE_HANDS)
-def test_expected_average_myers(keep, toss, book):
-    """Does the expected average of each hand match the book, to two decimals?"""
+@pytest.mark.parametrize(
+    "number, six, keep, toss, ranks, book",
+    MYERS_AVERAGE_HANDS,
+    ids=[f"{row[0]}-toss-{row[4]}" for row in MYERS_AVERAGE_HANDS],
+)
+def test_expected_average_myers(number, six, keep, toss, ranks, book):
+    """Does the expected average of each hand match the book, to two decimals?
+
+    The hand number, the six cards and the ranks of the toss name the row of the book.
+    The test does not use them.
+    """
 
     hand = [Card(*c) for c in keep.split()]
     discard = [Card(*c) for c in toss.split()]
