@@ -10,6 +10,7 @@ Cribbage Scoring - <https://en.wikipedia.org/wiki/Rules_of_cribbage>
 # System Modules - Included with Python
 
 from dataclasses import dataclass
+from functools import cache
 from operator import methodcaller
 
 from itertools import (
@@ -49,6 +50,30 @@ RANKS = (
 
 # shared tuple that stores the card suits
 SUITS = ("D", "H", "C", "S")
+
+# The sort values of the ranks and suits, for Card.sort_value
+RANK_SORT = {
+    "A": 1,
+    "2": 2,
+    "3": 3,
+    "4": 4,
+    "5": 5,
+    "6": 6,
+    "7": 7,
+    "8": 8,
+    "9": 9,
+    "T": 10,
+    "J": 11,
+    "Q": 12,
+    "K": 13,
+}
+
+SUIT_SORT = {
+    "H": 0,
+    "D": 100,
+    "S": 200,
+    "C": 300,
+}
 
 SUIT_SYMBOLS = {
     "C": "♣",  # u'\u2663',
@@ -292,29 +317,6 @@ class Card:
         implementations.
 
         """
-
-        RANK_SORT = {
-            "A": 1,
-            "2": 2,
-            "3": 3,
-            "4": 4,
-            "5": 5,
-            "6": 6,
-            "7": 7,
-            "8": 8,
-            "9": 9,
-            "T": 10,
-            "J": 11,
-            "Q": 12,
-            "K": 13,
-        }
-
-        SUIT_SORT = {
-            "H": 0,
-            "D": 100,
-            "S": 200,
-            "C": 300,
-        }
 
         if component == 'all':
             return (RANK_SORT[self.rank], SUIT_SORT[self.suit])
@@ -671,6 +673,51 @@ def find_flushes(hand, cut):
     return list(hand)
 
 
+def find_nobs(hand, cut):
+    """Find the jack in the hand (hand) of the same suit as the cut card (cut).
+
+    Returns:
+        A list of the jack, or an empty list. A cut of None gives an empty list.
+    """
+
+    if not cut:
+        return []
+
+    return [c for c in hand if c.suit == cut.suit and c.rank == "J"]
+
+
+def find_nibs(cut):
+    """Find a cut card (cut) that is a jack.
+
+    Returns:
+        A list of the cut card, or an empty list.
+    """
+
+    return [cut] if cut and cut.rank == "J" else []
+
+
+@cache
+def score_ranks(ranks):
+    """Score the fifteens, pairs and runs of cards with the given ranks (ranks).
+
+    These points depend on the ranks alone, not on the suits. Pass the ranks sorted, so
+    that one set of cards always gives the same key.
+
+    Args:
+        ranks: A tuple of rank strings, as ("5", "5", "J"), with at most four of each.
+    """
+
+    # Stand-in cards. Each copy of a rank takes a different suit, so that no two cards
+    # are equal.
+    cards = [Card(rank, SUITS[ranks[:i].count(rank)]) for i, rank in enumerate(ranks)]
+
+    fifteens = sum(1 for _ in find_fifteens(cards))
+    pairs = sum(1 for _ in find_pairs(cards))
+    runs = sum(len(r) for r in find_runs(cards))
+
+    return 2 * fifteens + 2 * pairs + runs
+
+
 def find_combinations(hand, cut):
     """
     Given the hand and cut card, find all interesting combinations of
@@ -729,10 +776,8 @@ def find_combinations(hand, cut):
         "pair": list(find_pairs(full_hand)),
         "run": list(find_runs(full_hand)),
         "flush": find_flushes(hand, cut),
-        "nobs": [c for c in hand if c.suit == cut.suit and c.rank == "J"]
-        if cut
-        else [],
-        "nibs": [cut] if cut and cut.rank == "J" else [],
+        "nobs": find_nobs(hand, cut),
+        "nibs": find_nibs(cut),
     }
 
 
@@ -818,25 +863,24 @@ def score_hand(
 
     """
 
-    hands = find_combinations(hand, cut)
-    hand_scores = score(hands)
+    full_hand = hand + [cut] if cut else hand
+
+    # Fifteens, pairs and runs depend only on the ranks, so score_ranks caches them.
+    total = score_ranks(tuple(sorted(c.rank for c in full_hand)))
 
     # The crib scores a flush only when all 5 cards share a suit (4 crib
-    # cards + cut). A hand uses the value of hand_scores directly.
-    flush = hand_scores["flush"]
+    # cards + cut).
+    flush = len(find_flushes(hand, cut))
 
     if five_card_flush and flush != 5:
         flush = 0
 
-    # calculate the total excluding the nibs and flush
-    total = sum([v for k, v in hand_scores.items() if k not in ["nibs", "flush"]])
-
-    # add the flush separately based on the flush calculation above.
     total += flush
+    total += len(find_nobs(hand, cut))
 
     # Are we counting the dealer hand?
     if include_nibs:
-        total += hand_scores["nibs"]
+        total += 2 * len(find_nibs(cut))
 
     return total
 

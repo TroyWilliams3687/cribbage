@@ -24,8 +24,11 @@ from cribbage.cards import (
     find_runs,
     find_flushes,
     find_combinations,
+    find_nobs,
+    find_nibs,
     score,
     score_hand,
+    score_ranks,
 )
 
 from cribbage.analytics import (
@@ -898,3 +901,64 @@ def test_evaluate_discard():
 
     assert values["value"] == 10
     assert values["expected_average_crib"] == pytest.approx(4.1862, abs=5e-5)
+
+
+# ------------
+# score_ranks
+
+# NOTE: Each score is a hand count of the fifteens, pairs and runs.
+
+SCORE_RANKS = [
+    # Eight fifteens (16) and six pairs (12).
+    pytest.param(("5", "5", "5", "5", "J"), 28, id="5-5-5-5-J"),
+    # Fifteens 3+3+9 and 3+3+4+5 (4), a pair (2) and a double run of three (6).
+    pytest.param(("3", "3", "4", "5", "9"), 12, id="3-3-4-5-9"),
+    # No fifteens, a pair (2) and a double run of four (8).
+    pytest.param(("4", "4", "A", "2", "3"), 10, id="4-4-A-2-3"),
+    # Every face value is even, so no fifteen. No pair and no run.
+    pytest.param(("2", "4", "6", "8", "K"), 0, id="2-4-6-8-K"),
+]
+
+
+@pytest.mark.parametrize("ranks, expected", SCORE_RANKS)
+def test_score_ranks(ranks, expected):
+    """Do the fifteens, pairs and runs of each set of ranks match the hand count?"""
+
+    assert score_ranks(tuple(sorted(ranks))) == expected
+
+
+# ------------
+# find_nobs and find_nibs
+
+FIND_NOBS = [
+    pytest.param(("JH", "5D", "6S", "7C"), "5H", ["JH"], id="jack-of-cut-suit"),
+    pytest.param(("JH", "5D", "6S", "7C"), "5S", [], id="jack-of-other-suit"),
+    pytest.param(("2H", "5D", "6S", "7C"), "5H", [], id="no-jack"),
+    pytest.param(("JH", "5D", "6S", "7C"), None, [], id="no-cut"),
+]
+
+
+@pytest.mark.parametrize("hand, cut, expected", FIND_NOBS)
+def test_find_nobs(hand, cut, expected):
+    """Is the jack of the suit of the cut found, and only that jack?"""
+
+    cards = [Card(*c) for c in hand]
+    cut_card = Card(*cut) if cut else None
+
+    assert find_nobs(cards, cut_card) == [Card(*c) for c in expected]
+
+
+FIND_NIBS = [
+    pytest.param("JD", ["JD"], id="jack"),
+    pytest.param("5D", [], id="not-jack"),
+    pytest.param(None, [], id="no-cut"),
+]
+
+
+@pytest.mark.parametrize("cut, expected", FIND_NIBS)
+def test_find_nibs(cut, expected):
+    """Is a cut card that is a jack found?"""
+
+    cut_card = Card(*cut) if cut else None
+
+    assert find_nibs(cut_card) == [Card(*c) for c in expected]
