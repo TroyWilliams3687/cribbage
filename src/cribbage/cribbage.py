@@ -1,4 +1,4 @@
-""" """
+"""Score cribbage hands and choose discards from the command line."""
 
 # ------------
 # System Modules - Included with Python
@@ -312,7 +312,13 @@ def write_message(message):
 
 
 def display_discard_results(results, processing_message, delta_key, **kwargs):
-    """ """
+    """Print a heading (processing_message), then one row for each result.
+
+    Args:
+        results: The results of discard_consider_all_combos, in the order to print.
+        processing_message: The heading.
+        delta_key: The key of the delta to print, delta_pone or delta_dealer.
+    """
 
     dp = kwargs.get("dp", 3)
     sp = kwargs.get("sp", 6)

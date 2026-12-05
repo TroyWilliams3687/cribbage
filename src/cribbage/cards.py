@@ -610,7 +610,7 @@ def find_runs(hand):
             candidate = set(cards)
 
             # Is this run a subset of an existing run
-            if any([candidate.issubset(s) for s in runs]):
+            if any(candidate.issubset(s) for s in runs):
                 continue
 
             # Is this run a superset of an existing run
@@ -627,8 +627,8 @@ def find_runs(hand):
             # above.
             runs.append(candidate)
 
-    # Convert the sets to list and sort by rank so we can see the runs
-    return [sorted(list(r), key=methodcaller("sort_value", "rank")) for r in runs]
+    # Sort each run by rank, so we can see the runs
+    return [sorted(r, key=methodcaller("sort_value", "rank")) for r in runs]
 
 
 def find_flushes(hand, cut):
