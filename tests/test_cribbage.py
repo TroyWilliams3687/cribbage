@@ -744,6 +744,8 @@ SCORE_BREAKDOWNS = [
     pytest.param(("3C", "8C", "TC", "KS"), "JS", True, False, (0, 0, 0, 0, 0, 2), id="dealer-nibs"),
     # A jack cut, for the pone, who does not score nibs.
     pytest.param(("3C", "8C", "TC", "KS"), "JS", False, False, (0, 0, 0, 0, 0, 0), id="pone-nibs"),
+    # The dealer, with a cut that is not a jack. 3-8-T-K-6 has no fifteen, pair or run.
+    pytest.param(("3C", "8C", "TC", "KS"), "6S", True, False, (0, 0, 0, 0, 0, 0), id="dealer-no-nibs"),
 ]
 
 

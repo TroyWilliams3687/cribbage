@@ -884,7 +884,7 @@ def score_hand(
     )[0]
 
 
-def score_cuts(hand, cuts, include_nibs=False, five_card_flush=False):
+def score_cuts(hand, cuts, *, include_nibs, five_card_flush):
     """Score a hand (hand) with each cut card in cuts.
 
     Args:
@@ -905,16 +905,16 @@ def score_cuts(hand, cuts, include_nibs=False, five_card_flush=False):
     scores = []
     for cut in cuts:
         total = score_ranks(hand_key + RANK_CODE[cut.rank] if cut else hand_key)
-        total += flush_points(hand, cut, five_card_flush)
+        total += flush_points(hand, cut, five_card_flush=five_card_flush)
         total += len(find_nobs(hand, cut))
-        total += nibs_points(cut, include_nibs)
+        total += nibs_points(cut, include_nibs=include_nibs)
 
         scores.append(total)
 
     return scores
 
 
-def flush_points(hand, cut, five_card_flush=False):
+def flush_points(hand, cut, *, five_card_flush):
     """Count the flush points of a hand (hand) with a cut card (cut).
 
     Args:
@@ -934,7 +934,7 @@ def flush_points(hand, cut, five_card_flush=False):
     return flush
 
 
-def nibs_points(cut, include_nibs=False):
+def nibs_points(cut, *, include_nibs):
     """Count the nibs points of a cut card (cut): 2 for a jack, for the dealer only.
 
     Args:
@@ -948,7 +948,7 @@ def nibs_points(cut, include_nibs=False):
     return 2 * len(find_nibs(cut))
 
 
-def score_breakdown(hand, cut, include_nibs=False, five_card_flush=False):
+def score_breakdown(hand, cut, *, include_nibs, five_card_flush):
     """Score a hand (hand) with a cut card (cut), by category.
 
     Args:
@@ -967,7 +967,7 @@ def score_breakdown(hand, cut, include_nibs=False, five_card_flush=False):
     combinations = find_combinations(hand, cut)
 
     points = score(combinations)
-    points["flush"] = flush_points(hand, cut, five_card_flush)
-    points["nibs"] = nibs_points(cut, include_nibs)
+    points["flush"] = flush_points(hand, cut, five_card_flush=five_card_flush)
+    points["nibs"] = nibs_points(cut, include_nibs=include_nibs)
 
     return combinations, points

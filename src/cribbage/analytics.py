@@ -91,7 +91,12 @@ def expected_average(hand, discard=None, five_card_flush=False, **kwargs):
     excluded = set(hand) | set(discard or [])
     deck = [c for c in DECK if c not in excluded]
 
-    scores = score_cuts(hand, deck, five_card_flush=five_card_flush)
+    scores = score_cuts(
+        hand,
+        deck,
+        include_nibs=False,
+        five_card_flush=five_card_flush,
+    )
     total = sum(scores)
 
     if callback:

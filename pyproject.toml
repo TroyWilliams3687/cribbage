@@ -30,6 +30,13 @@ dev = [
 
 [tool.pytest]
 addopts = ["-n", "auto"]
+norecursedirs = [".*", "*.egg", "build", "dist", "venv", "mutants"]
+
+[tool.mutmut]
+source_paths = ["src/cribbage"]
+only_mutate = ["src/cribbage/cards.py"]
+mutate_only_covered_lines = true
+pytest_add_cli_args_test_selection = ["-n", "0", "tests/"]
 
 [tool.coverage.run]
 branch = true
