@@ -19,6 +19,47 @@ It also uses numbers for the ranks except for:
 
 To input the `Ace of Spades` to the program use `AS`. For the two of diamonds use `2D`.
 
+## Install
+
+Install the `cribbage` command with [uv](https://docs.astral.sh/uv/):
+
+```bash
+uv tool install git+https://github.com/TroyWilliams3687/cribbage.git
+```
+
+uv downloads Python 3.15 if it is not already installed.
+
+To upgrade to the latest version:
+
+```bash
+uv tool upgrade cribbage
+```
+
+## Development
+
+Clone the repository and run the tests:
+
+```bash
+git clone https://github.com/TroyWilliams3687/cribbage.git
+cd cribbage
+uv sync
+uv run pytest
+```
+
+Run the command from the working copy:
+
+```bash
+uv run cribbage --help
+```
+
+Format and lint with [ruff](https://docs.astral.sh/ruff/), installed as a uv tool:
+
+```bash
+uv tool install ruff
+ruff format src tests
+ruff check src tests
+```
+
 ## Score
 
 [Scoring][1.1] a cribbage hand is not trivial and takes practice. The scoring function helps with practicing.

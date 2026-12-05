@@ -60,6 +60,12 @@ htmlcov/
 nosetests.xml
 coverage.xml
 *,cover
+.pytest_cache/
+
+# ------------
+# Ruff
+
+.ruff_cache/
 
 # ------------
 # Translations
@@ -142,8 +148,6 @@ $RECYCLE.BIN/
 # ------------
 # Custom
 
-.sconsign.dblite
-.sconstruct.ini
 pdf/
 notebooks/*.pdf
 output/
