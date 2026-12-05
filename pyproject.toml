@@ -27,3 +27,6 @@ dev = [
 
 [tool.ruff]
 line-length = 88
+
+[tool.ruff.lint]
+ignore = ["I"]
