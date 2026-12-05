@@ -105,7 +105,7 @@ def expected_average(hand, discard=None, five_card_flush=False, **kwargs):
                 f"{i:>2}: {display_hand(sorted(hand) + [cut], cool=True, as_string=True)} = {value:>2}"
             )
 
-    return total/len(deck)
+    return total / len(deck)
 
 
 def _calc_crib_average(pair, discard=None, base_cards=None):

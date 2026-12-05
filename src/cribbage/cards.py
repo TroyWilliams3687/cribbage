@@ -30,7 +30,6 @@ from itertools import (
 # -------------
 
 
-
 # Shared tuple that stores the card ranks
 RANKS = (
     "A",
@@ -231,11 +230,9 @@ class Card:
             return str(self)
 
         if display_card:
-
             return CARD_SYMBOLS[self.rank + self.suit]
 
         else:
-
             return self.rank + SUIT_SYMBOLS[self.suit]
 
     def face_value(self) -> int:
@@ -277,7 +274,7 @@ class Card:
         else:
             return int(self.rank)
 
-    def sort_value(self, component='all', **kwargs):
+    def sort_value(self, component="all", **kwargs):
         """
         In most card games, sorting cards is not necessarily based on
         the face value of the card. This method will define the sort
@@ -320,7 +317,7 @@ class Card:
 
         """
 
-        if component == 'rank':
+        if component == "rank":
             return RANK_SORT[self.rank]
 
         return (RANK_SORT[self.rank], SUIT_SORT[self.suit])
@@ -417,7 +414,8 @@ def display_hand(
     else:
         result = [str(card) for card in hand]
 
-    return ', '.join(result) if kwargs.get('as_string', False) else result
+    return ", ".join(result) if kwargs.get("as_string", False) else result
+
 
 def hand_combinations(hand, combination_length=None):
     """
@@ -459,7 +457,6 @@ def hand_combinations(hand, combination_length=None):
     """
 
     if combination_length:
-
         # From this hand, generate a list of all hands of length
         # count
 
@@ -569,7 +566,6 @@ def find_runs(hand):
     for combo in chain.from_iterable(
         combinations(hand, r) for r in range(3, len(hand) + 1)
     ):
-
         # The groupby method works by using the enumeration and
         # iterating through all the items in the list. It looks for
         # constant distance between the enumeration value and the list
@@ -598,13 +594,10 @@ def find_runs(hand):
         # We need to sort the combos, by ranks, otherwise the groupby will not work properly
         # NOTE: Runs/Straights are not dependent on suits
 
-
-
         for k, g in groupby(
-            enumerate(sorted(combo, key=methodcaller('sort_value', 'rank'))),
-            lambda x: x[0] - x[1].sort_value(component='rank'),
+            enumerate(sorted(combo, key=methodcaller("sort_value", "rank"))),
+            lambda x: x[0] - x[1].sort_value(component="rank"),
         ):
-
             values = list(g)
 
             # We need at least 3 cards to make a run
@@ -635,7 +628,7 @@ def find_runs(hand):
             runs.append(candidate)
 
     # Convert the sets to list and sort by rank so we can see the runs
-    return [sorted(list(r), key=methodcaller('sort_value', 'rank')) for r in runs]
+    return [sorted(list(r), key=methodcaller("sort_value", "rank")) for r in runs]
 
 
 def find_flushes(hand, cut):

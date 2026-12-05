@@ -53,6 +53,7 @@ from cribbage.analytics import (
 # suits = 'D', 'H', 'C', 'S'
 # rank  = 'A', '2','3','4','5','6','7','8','9','T','J','Q','K'
 
+
 def test_card_init_upper_case():
     """Does a card given in lower case hold its rank and suit in upper case?"""
 
@@ -279,7 +280,9 @@ def test_find_runs(data):
 
 
 RUNS_ACROSS_9_AND_10 = [
-    pytest.param(("7S", "8D", "9H", "TH"), id="provided-7-8-9-T"),    # Case provided as example
+    pytest.param(
+        ("7S", "8D", "9H", "TH"), id="provided-7-8-9-T"
+    ),  # Case provided as example
     pytest.param(("8S", "9D", "TH", "JC"), id="confirmation-8-9-T-J"),
     pytest.param(("9S", "TD", "JH", "QC"), id="confirmation-9-T-J-Q"),
 ]
@@ -515,6 +518,7 @@ def test_score(data):
 
     assert results == right
 
+
 # ------------
 # expected_average
 
@@ -703,10 +707,14 @@ def test_rank_key(ranks, expected):
 SCORE_CUTS = [
     # J-5-6-7 with a five: two fifteens (4), a pair (2) and a double run of three (6),
     # 12. The cut of hearts adds nobs for the jack of hearts (1).
-    pytest.param(("JH", "5D", "6S", "7C"), ("5H", "5S"), False, False, [13, 12], id="nobs"),
+    pytest.param(
+        ("JH", "5D", "6S", "7C"), ("5H", "5S"), False, False, [13, 12], id="nobs"
+    ),
     # 2-3-4-9 with a jack: fifteens 2+3+J and 2+4+9 (4) and a run of three (3), 7.
     # The dealer adds nibs for the jack cut (2).
-    pytest.param(("2H", "3D", "4S", "9C"), ("JD",), False, False, [7], id="pone-no-nibs"),
+    pytest.param(
+        ("2H", "3D", "4S", "9C"), ("JD",), False, False, [7], id="pone-no-nibs"
+    ),
     pytest.param(("2H", "3D", "4S", "9C"), ("JD",), True, False, [9], id="dealer-nibs"),
     # No cut: the hand alone, 5-5-J-K, four fifteens (8) and a pair (2).
     pytest.param(("5H", "5D", "JC", "KS"), (None,), False, False, [10], id="no-cut"),
@@ -769,19 +777,48 @@ def test_find_nibs(cut, expected):
 
 SCORE_BREAKDOWNS = [
     # Four fifteens (8), a pair (2) and a double run of three (6).
-    pytest.param(("4H", "5D", "5C", "6S"), "JD", False, False, (8, 2, 6, 0, 0, 0), id="pone"),
+    pytest.param(
+        ("4H", "5D", "5C", "6S"), "JD", False, False, (8, 2, 6, 0, 0, 0), id="pone"
+    ),
     # A five-card flush in the crib.
-    pytest.param(("2C", "4C", "8C", "QC"), "KC", False, True, (0, 0, 0, 5, 0, 0), id="crib-flush"),
+    pytest.param(
+        ("2C", "4C", "8C", "QC"), "KC", False, True, (0, 0, 0, 5, 0, 0), id="crib-flush"
+    ),
     # A four-card flush does not count in the crib.
-    pytest.param(("2C", "4C", "8C", "QC"), "KS", False, True, (0, 0, 0, 0, 0, 0), id="crib-no-flush"),
+    pytest.param(
+        ("2C", "4C", "8C", "QC"),
+        "KS",
+        False,
+        True,
+        (0, 0, 0, 0, 0, 0),
+        id="crib-no-flush",
+    ),
     # The jack of spades with a cut of spades.
-    pytest.param(("3C", "8C", "TC", "JS"), "6S", False, False, (0, 0, 0, 0, 1, 0), id="nobs"),
+    pytest.param(
+        ("3C", "8C", "TC", "JS"), "6S", False, False, (0, 0, 0, 0, 1, 0), id="nobs"
+    ),
     # A jack cut, for the dealer.
-    pytest.param(("3C", "8C", "TC", "KS"), "JS", True, False, (0, 0, 0, 0, 0, 2), id="dealer-nibs"),
+    pytest.param(
+        ("3C", "8C", "TC", "KS"),
+        "JS",
+        True,
+        False,
+        (0, 0, 0, 0, 0, 2),
+        id="dealer-nibs",
+    ),
     # A jack cut, for the pone, who does not score nibs.
-    pytest.param(("3C", "8C", "TC", "KS"), "JS", False, False, (0, 0, 0, 0, 0, 0), id="pone-nibs"),
+    pytest.param(
+        ("3C", "8C", "TC", "KS"), "JS", False, False, (0, 0, 0, 0, 0, 0), id="pone-nibs"
+    ),
     # The dealer, with a cut that is not a jack. 3-8-T-K-6 has no fifteen, pair or run.
-    pytest.param(("3C", "8C", "TC", "KS"), "6S", True, False, (0, 0, 0, 0, 0, 0), id="dealer-no-nibs"),
+    pytest.param(
+        ("3C", "8C", "TC", "KS"),
+        "6S",
+        True,
+        False,
+        (0, 0, 0, 0, 0, 0),
+        id="dealer-no-nibs",
+    ),
 ]
 
 
@@ -792,7 +829,9 @@ def test_score_breakdown(hand, cut, nibs, crib, expected):
     cards = [Card(*c) for c in hand]
     cut_card = Card(*cut)
 
-    _, points = score_breakdown(cards, cut_card, include_nibs=nibs, five_card_flush=crib)
+    _, points = score_breakdown(
+        cards, cut_card, include_nibs=nibs, five_card_flush=crib
+    )
 
     keys = ("fifteen", "pair", "run", "flush", "nobs", "nibs")
     assert tuple(points[k] for k in keys) == expected

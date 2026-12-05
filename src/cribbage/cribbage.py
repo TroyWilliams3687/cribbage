@@ -1,5 +1,4 @@
-"""
-"""
+""" """
 
 # ------------
 # System Modules - Included with Python
@@ -200,12 +199,12 @@ def format_breakdown(hand, cut, combinations, points, basic=False):
         f"Hand = {show(hand)}",
         f"Cut  = {cut.cool_display(basic=basic)}",
         "------------------",
-        f'{len(combinations["fifteen"])} Fifteens for {points["fifteen"]}',
-        f'{len(combinations["pair"])} Pairs for    {points["pair"]}',
-        f'{len(combinations["run"])} Runs for     {points["run"]}',
-        f'Flush for      {points["flush"]}',
-        f'Nobs for       {points["nobs"]}',
-        f'Nibs for       {points["nibs"]}',
+        f"{len(combinations['fifteen'])} Fifteens for {points['fifteen']}",
+        f"{len(combinations['pair'])} Pairs for    {points['pair']}",
+        f"{len(combinations['run'])} Runs for     {points['run']}",
+        f"Flush for      {points['flush']}",
+        f"Nobs for       {points['nobs']}",
+        f"Nibs for       {points['nibs']}",
         "------------------",
         f"Total:         {sum(points.values())}",
     ]
@@ -322,7 +321,6 @@ def display_discard_results(results, processing_message, delta_key, **kwargs):
     click.echo(processing_message)
 
     for i, result in enumerate(results, start=1):
-
         message = [
             f"{i:>2} {display_hand(sorted(result['hand']), cool=True, as_string=True)} ({result['value']}); {display_hand(sorted(result['discard']), cool=True, as_string=True)}",
             f"EA = {result['expected_average']:>{sp}.{dp}f}",
@@ -421,7 +419,7 @@ def discard(*args, **kwargs):
 
     results_pone = sorted(
         results,
-        key=itemgetter('delta_pone'), #lambda x: x["delta_pone"],
+        key=itemgetter("delta_pone"),  # lambda x: x["delta_pone"],
         reverse=True,
     )
 
@@ -432,7 +430,7 @@ def discard(*args, **kwargs):
 
     results_dealer = sorted(
         results,
-        key=itemgetter('delta_dealer'), #lambda x: x["delta_dealer"],
+        key=itemgetter("delta_dealer"),  # lambda x: x["delta_dealer"],
         reverse=True,
     )
 
