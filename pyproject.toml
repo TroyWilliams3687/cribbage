@@ -1,8 +1,29 @@
+[project]
+name = "cribbage"
+version = "0.1.0"
+description = "Cribbage scoring and mathematics"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE.md"]
+authors = [
+    { name = "Troy Williams", email = "troy.williams@bluebill.net" },
+]
+requires-python = ">=3.15"
+dependencies = [
+    "click>=8.5.1",
+]
 
-# https://setuptools.readthedocs.io/en/latest/userguide/quickstart.html
+[project.scripts]
+cribbage = "cribbage.cribbage:main"
+
 [build-system]
-requires = ["setuptools", "wheel"]
-build-backend = "setuptools.build_meta"
+requires = ["uv_build>=0.13.4,<0.14.0"]
+build-backend = "uv_build"
 
-# To Build, use https://pypa-build.readthedocs.io/en/latest/index.html
-# $ python -m build
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.ruff]
+line-length = 88
