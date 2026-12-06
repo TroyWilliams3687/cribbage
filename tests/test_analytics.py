@@ -54,7 +54,8 @@ def test_cut_scores_cuts():
 
     rows = cut_scores(cards, known)
 
-    assert [row["cut"] for row in rows] == [c for c in DECK if c not in cards + known]
+    cuts = [row["cut"] for row in rows]
+    assert sorted(cuts) == sorted(c for c in DECK if c not in cards + known)
     assert sum(row["score"] for row in rows) == 572
 
 

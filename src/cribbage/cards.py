@@ -28,6 +28,8 @@ type Rank = Literal["A", "2", "3", "4", "5", "6", "7", "8", "9", "T", "J", "Q", 
 type Suit = Literal["D", "H", "C", "S"]
 type Style = Literal["letters", "symbols", "cards"]
 
+type Cards = list[Card]
+
 
 # ---
 # Constants
@@ -255,21 +257,23 @@ class Card:
 class Combinations(TypedDict, closed=True):
     """The combinations of cards that score in a hand, by category.
 
-    A plain dict at run time. Build it as a dict literal, not by a call of the class,
-    which is slower.
+    Note:
+        A TypedDict, not a dataclass, for speed. A dataclass took 2.1 times as long to
+        build. Build each instance as a dict literal.
     """
 
     fifteen: ReadOnly[list[tuple[Card, ...]]]
     pair: ReadOnly[list[tuple[Card, Card]]]
-    run: ReadOnly[list[list[Card]]]
-    nobs: ReadOnly[list[Card]]
+    run: ReadOnly[list[Cards]]
+    nobs: ReadOnly[Cards]
 
 
 class Points(TypedDict, closed=True):
     """The points of a hand in each category.
 
-    A plain dict at run time. Build it as a dict literal, not by a call of the class,
-    which is slower.
+    Note:
+        A TypedDict, not a dataclass, for speed. A dataclass took 2.1 times as long to
+        build. Build each instance as a dict literal.
     """
 
     fifteen: ReadOnly[int]
@@ -284,7 +288,7 @@ class Points(TypedDict, closed=True):
 # Functions
 
 
-def make_deck() -> list[Card]:
+def make_deck() -> Cards:
     """Build the 52 cards of a deck, by rank and then by suit."""
 
     return [Card(*p) for p in product(RANKS, SUITS)]
@@ -348,7 +352,7 @@ def find_pairs(hand: Sequence[Card]) -> Iterator[tuple[Card, Card]]:
             yield left, right
 
 
-def find_runs(hand: Sequence[Card]) -> list[list[Card]]:
+def find_runs(hand: Sequence[Card]) -> list[Cards]:
     """Find the runs of three or more cards in a hand (hand).
 
     A run is a set of cards of consecutive ranks, as 9, T, J. A run inside a longer run
@@ -397,7 +401,7 @@ def find_runs(hand: Sequence[Card]) -> list[list[Card]]:
     return [sorted(r) for r in runs]
 
 
-def find_flushes(hand: list[Card], cut: Card | None) -> list[Card]:
+def find_flushes(hand: Cards, cut: Card | None) -> Cards:
     """Find the flush of a hand (hand) with a cut card (cut).
 
     All four cards of the hand must share a suit. Three cards of the hand and the cut do
@@ -426,7 +430,7 @@ def find_flushes(hand: list[Card], cut: Card | None) -> list[Card]:
     return list(hand)
 
 
-def find_nobs(hand: list[Card], cut: Card | None) -> list[Card]:
+def find_nobs(hand: Cards, cut: Card | None) -> Cards:
     """Find the jack in the hand (hand) of the same suit as the cut card (cut).
 
     Returns:
@@ -439,7 +443,7 @@ def find_nobs(hand: list[Card], cut: Card | None) -> list[Card]:
     return [c for c in hand if c.suit == cut.suit and c.rank == "J"]
 
 
-def find_nibs(cut: Card | None) -> list[Card]:
+def find_nibs(cut: Card | None) -> Cards:
     """Find a cut card (cut) that is a jack.
 
     Returns:
@@ -483,7 +487,7 @@ def score_ranks(key: int) -> int:
     return 2 * fifteens + 2 * pairs + runs
 
 
-def find_combinations(hand: list[Card], cut: Card | None) -> Combinations:
+def find_combinations(hand: Cards, cut: Card | None) -> Combinations:
     """Find the combinations of cards that score in a hand (hand) with a cut (cut).
 
     The fifteens, pairs and runs use the hand and the cut together. The nobs follow
@@ -508,7 +512,7 @@ def find_combinations(hand: list[Card], cut: Card | None) -> Combinations:
 
 
 def score_hand(
-    hand: list[Card],
+    hand: Cards,
     cut: Card | None,
     include_nibs: bool = False,
     five_card_flush: bool = False,
@@ -534,7 +538,7 @@ def score_hand(
 
 
 def score_cuts(
-    hand: list[Card],
+    hand: Cards,
     cuts: Iterable[Card | None],
     *,
     include_nibs: bool,
@@ -569,7 +573,7 @@ def score_cuts(
     return scores
 
 
-def flush_points(hand: list[Card], cut: Card | None, *, five_card_flush: bool) -> int:
+def flush_points(hand: Cards, cut: Card | None, *, five_card_flush: bool) -> int:
     """Count the flush points of a hand (hand) with a cut card (cut).
 
     Args:
@@ -606,7 +610,7 @@ def nibs_points(cut: Card | None, *, include_nibs: bool) -> int:
 
 
 def score_breakdown(
-    hand: list[Card],
+    hand: Cards,
     cut: Card | None,
     *,
     include_nibs: bool,

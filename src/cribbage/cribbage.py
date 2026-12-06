@@ -22,10 +22,9 @@ from .cards import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
-
     from .analytics import DeltaKey, DiscardOption
-    from .cards import Combinations, Points, Style
+    from .cards import Cards, Combinations, Points, Style
+    from collections.abc import Iterable
 
 
 # ---
@@ -208,7 +207,8 @@ def average(
         click.echo(f"Discard = {display_hand(thrown, 'symbols')}")
 
     if verbose:
-        for i, row in enumerate(cut_scores(cards, thrown)):
+        by_cut = sorted(cut_scores(cards, thrown), key=itemgetter("cut"))
+        for i, row in enumerate(by_cut):
             click.echo(format_cut_row(i, cards, row["cut"], row["score"]))
 
     hand_average = expected_average(cards, thrown)
@@ -292,7 +292,7 @@ def discard(ctx: click.Context, hand: tuple[str, ...], verbose: bool) -> None:
     click.echo()
 
 
-def check_cards(ctx: click.Context, *groups: Iterable[str]) -> list[list[Card]]:
+def check_cards(ctx: click.Context, *groups: Iterable[str]) -> list[Cards]:
     """Read each group of texts (groups) as cards, or report the problem and exit.
 
     A card may appear only once over all the groups.
@@ -318,7 +318,7 @@ def check_cards(ctx: click.Context, *groups: Iterable[str]) -> list[list[Card]]:
     return cards
 
 
-def read_cards(texts: Iterable[str]) -> list[Card]:
+def read_cards(texts: Iterable[str]) -> Cards:
     """Read each text (texts) as a card, as 5H for the five of hearts.
 
     Raises:
@@ -339,7 +339,7 @@ def read_cards(texts: Iterable[str]) -> list[Card]:
     return cards
 
 
-def find_repeats(cards: Iterable[Card]) -> list[Card]:
+def find_repeats(cards: Iterable[Card]) -> Cards:
     """Find each card that appears more than once in cards, in the order of cards."""
 
     seen = set()
@@ -354,7 +354,7 @@ def find_repeats(cards: Iterable[Card]) -> list[Card]:
 
 
 def format_breakdown(
-    hand: list[Card],
+    hand: Cards,
     cut: Card,
     combinations: Combinations,
     points: Points,
@@ -446,7 +446,7 @@ def format_discard_row(i: int, result: DiscardOption, delta_key: DeltaKey) -> st
     )
 
 
-def format_cut_row(i: int, hand: list[Card], cut: Card, value: int) -> str:
+def format_cut_row(i: int, hand: Cards, cut: Card, value: int) -> str:
     """Form the row of one cut (cut), with its number (i) and the score (value).
 
     The row shows the cards of hand in sort order, then the cut.

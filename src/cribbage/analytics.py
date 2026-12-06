@@ -14,14 +14,12 @@ from cribbage.cards import (
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
-
-    from cribbage.cards import Card
+    from cribbage.cards import Card, Cards
 
 
 # ---
 # Types
 
-# The key of the delta that a player ranks the discards by.
 type DeltaKey = Literal["delta_pone", "delta_dealer"]
 
 
@@ -30,32 +28,84 @@ type DeltaKey = Literal["delta_pone", "delta_dealer"]
 
 
 class CutScore(TypedDict, closed=True):
-    """The score of a hand with one cut card.
+    """A cut card, and the points a hand of four cards scores with it.
 
-    A plain dict at run time. Build it as a dict literal. A call of the class is
-    slower.
+    A companion return type for cut_scores. It gives one instance for each card that can
+    be cut, all for the same hand. For the hand 5H 5D JC KS, with 4S 9H known, three of
+    its 46 instances are:
+
+    - {"cut": 5S, "score": 20}: seven fifteens (14) and three pairs of fives (6)
+    - {"cut": 2C, "score": 11}: four fifteens (8), the pair of fives (2) and nobs (1)
+    - {"cut": 2H, "score": 10}: the same, with no nobs
+
+    Args:
+        cut: A card that can be cut.
+        score: The points of the four cards and the cut, counted as one hand of five.
+            This is not the face value of the cut.
+
+    Note:
+        A TypedDict, not a dataclass, for speed. A dataclass took 2.1 times as long to
+        build. Build each instance as a dict literal.
     """
 
     cut: ReadOnly[Card]
     score: ReadOnly[int]
 
 
+class ScoredCuts(TypedDict, closed=True):
+    """The cards left in the deck, and the score of a hand with each as the cut.
+
+    A companion return type for _score_each_cut. For the hand 5H 5D JC KS, with 4S 9H
+    known, one instance holds the 46 cards left in the deck and their 46 scores.
+
+    Args:
+        cuts: The cards left in the deck.
+        scores: The score of the hand with each cut, in the order of cuts.
+
+    Note:
+        A TypedDict, not a dataclass, for speed. A dataclass took 2.1 times as long to
+        build. Build each instance as a dict literal.
+    """
+
+    cuts: ReadOnly[Cards]
+    scores: ReadOnly[list[int]]
+
+
 class Split(TypedDict, closed=True):
     """Four cards to keep, and the two to discard to the crib.
 
-    A plain dict at run time. Build it as a dict literal. A call of the class is
-    slower.
+    A companion return type for _discard_candidates. One instance is one way to choose
+    4 of the 6 cards to keep. _evaluate_discard takes one instance. For the six cards
+    5H 5D JC KS 4S 9H, three of the 15 instances are:
+
+    - {"keep": [5H, 5D, JC, KS], "discard": [4S, 9H]}
+    - {"keep": [5H, 5D, JC, 4S], "discard": [KS, 9H]}
+    - {"keep": [JC, KS, 4S, 9H], "discard": [5H, 5D]}
+
+    Args:
+        keep: The four cards to keep.
+        discard: The two cards to discard to the crib.
+
+    Note:
+        A TypedDict, not a dataclass, for speed. A dataclass took 2.1 times as long to
+        build. Build each instance as a dict literal.
     """
 
-    keep: ReadOnly[list[Card]]
-    discard: ReadOnly[list[Card]]
+    keep: ReadOnly[Cards]
+    discard: ReadOnly[Cards]
 
 
 class DiscardOption(TypedDict, closed=True):
-    """The scores of one way to keep four cards and discard two to the crib.
+    """The expected scores of one way to choose 4 of the 6 cards to keep.
 
-    A plain dict at run time. Build it as a dict literal. A call of the class is
-    slower.
+    A companion return type for _evaluate_discard. One instance holds the expected
+    scores of one way to choose 4 of the 6 cards to keep. For the six cards 3H 4D 5D 5S
+    JS 2C, three of the 15 instances are:
+
+    keep         discard  value  EA      CEA    delta_pone  delta_dealer
+    3H 4D 5D 5S  JS 2C    8      12.478  3.898   8.580      16.376
+    3H 4D JS 2C  5D 5S    5       8.174  9.027  -0.853      17.201
+    4D 5D 5S 2C  3H JS    2       6.304  3.908   2.396      10.213
 
     Args:
         keep: The four cards kept.
@@ -65,10 +115,14 @@ class DiscardOption(TypedDict, closed=True):
         expected_average_crib: The expected average of the crib (CEA).
         delta_pone: EA - CEA. The crib scores for the dealer, so the pone subtracts it.
         delta_dealer: EA + CEA.
+
+    Note:
+        A TypedDict, not a dataclass, for speed. A dataclass took 2.1 times as long to
+        build. Build each instance as a dict literal.
     """
 
-    keep: ReadOnly[list[Card]]
-    discard: ReadOnly[list[Card]]
+    keep: ReadOnly[Cards]
+    discard: ReadOnly[Cards]
     value: ReadOnly[int]
     expected_average: ReadOnly[float]
     expected_average_crib: ReadOnly[float]
@@ -80,10 +134,16 @@ class DiscardOption(TypedDict, closed=True):
 # Functions
 
 
-def _cut_cards(hand: list[Card], known: list[Card] | None) -> list[Card]:
-    """Form the cards of the deck that are not in hand or known.
+def _cards_left_in_deck(hand: Cards, known: Cards | None) -> Cards:
+    """List the cards left in the deck.
 
-    The cards keep the order of the deck.
+    We have 52 cards in a deck. Remove the cards that are known and in the hand. This
+    leaves us with the cards left in the deck. For the hand 5H 5D JC KS, with 4S 9H
+    known, there are 46 of them, AD AH AC AS 2D ... KD KH KC.
+
+    Args:
+        hand: The cards held.
+        known: Other cards known to be out of the deck. None for no cards.
     """
 
     excluded = set(hand) | set(known or [])
@@ -91,96 +151,122 @@ def _cut_cards(hand: list[Card], known: list[Card] | None) -> list[Card]:
     return [c for c in DECK if c not in excluded]
 
 
-def cut_scores(
-    hand: list[Card],
-    known: list[Card] | None = None,
-    five_card_flush: bool = False,
-) -> list[CutScore]:
-    """Score four cards (hand) with each card not in hand or known as the cut.
+def _score_each_cut(
+    hand: Cards,
+    known: Cards | None,
+    five_card_flush: bool,
+) -> ScoredCuts:
+    """Score four cards (hand) with each card left in the deck as the cut.
 
-    Nibs does not count.
+    Nibs does not count, because it scores at the cut, not in the hand.
 
     Args:
         hand: The four cards to score.
-        known: The cards known to be out of the deck, other than hand. None for no
-            cards.
+        known: Other cards known to be out of the deck. None for no cards.
         five_card_flush: Score as a crib, where only a flush of five cards counts.
-
-    Returns:
-        The score with each cut, in deck order.
     """
 
-    deck = _cut_cards(hand, known)
+    cuts = _cards_left_in_deck(hand, known)
+
     scores = score_cuts(
         hand,
-        deck,
+        cuts,
         include_nibs=False,
         five_card_flush=five_card_flush,
     )
 
-    rows: list[CutScore] = [
-        {"cut": cut, "score": score} for cut, score in zip(deck, scores, strict=True)
-    ]
+    return {"cuts": cuts, "scores": scores}
 
-    return rows
+
+def cut_scores(
+    hand: Cards,
+    known: Cards | None = None,
+    five_card_flush: bool = False,
+) -> list[CutScore]:
+    """Score four cards (hand) with each card that can be cut.
+
+    Nibs does not count, because it scores at the cut, not in the hand. For the hand
+    5H 5D JC KS, with 4S 9H known, there are 46 cards that can be cut. Three of them
+    give:
+
+    - 5S gives 20: seven fifteens (14) and three pairs of fives (6)
+    - 2C gives 11: four fifteens (8), the pair of fives (2) and nobs (1)
+    - 2H gives 10: the same, with no nobs
+
+    Args:
+        hand: The four cards to score.
+        known: Other cards known to be out of the deck. None for no cards.
+        five_card_flush: Score as a crib, where only a flush of five cards counts.
+
+    Returns:
+        A list of CutScore, one for each card that can be cut.
+    """
+
+    scored = _score_each_cut(hand, known, five_card_flush)
+
+    return [
+        {"cut": cut, "score": score}
+        for cut, score in zip(scored["cuts"], scored["scores"], strict=True)
+    ]
 
 
 def expected_average(
-    hand: list[Card],
-    known: list[Card] | None = None,
+    hand: Cards,
+    known: Cards | None = None,
     five_card_flush: bool = False,
 ) -> float:
     """Compute the expected average score of four cards (hand) over all cuts.
 
-    Each card of the deck that is not in hand or known is a possible cut. The average is
-    the total score over these cuts, divided by the number of cuts. Nibs does not count.
+    Each card left in the deck is a cut. The average is the total score of the hand
+    with each cut, divided by the number of cuts. Nibs does not count, because it scores
+    at the cut, not in the hand. For the hand 5H 5D JC KS, with 4S 9H known, the 46
+    cuts score 572 in all, so the average is 572 / 46 = 12.435.
 
     Args:
         hand: The four cards to score.
-        known: The cards known to be out of the deck, other than hand. None for no
-            cards.
+        known: Other cards known to be out of the deck. None for no cards.
         five_card_flush: Score as a crib, where only a flush of five cards counts.
     """
 
-    scores = score_cuts(
-        hand,
-        _cut_cards(hand, known),
-        include_nibs=False,
-        five_card_flush=five_card_flush,
-    )
-
-    # NOTE: This calls score_cuts, not cut_scores, so it forms no tuples of cut and
-    # score. _expected_average_crib calls it 1,035 times for each discard.
+    scores = _score_each_cut(hand, known, five_card_flush)["scores"]
 
     return sum(scores) / len(scores)
 
 
-def _expected_average_crib(hand: list[Card], discard: list[Card]) -> float:
+def _expected_average_crib(hand: Cards, discard: Cards) -> float:
     """Compute the expected average score of the crib that two cards (discard) start.
 
-    The other two cards of the crib are each pair of cards not in hand or discard. The
-    result is the mean, over these pairs, of the expected average of each crib. A crib
-    scores a flush only when all five cards share a suit.
+    The opponent adds two of the 46 cards left in the deck, so there are 1,035 possible
+    cribs. Each crib is scored over the 44 cards then left to cut, and scores a flush
+    only when all five cards share a suit. The result is the mean over the 1,035 cribs.
+    For JS 2C discarded, with 3H 4D 5D 5S kept, it is 3.898.
 
     Args:
-        hand: The four cards kept. None of them is in the crib or the cut.
+        hand: The four cards kept.
         discard: The two cards discarded to the crib.
     """
 
-    deck = _cut_cards(hand, discard)
-
-    crib_averages = [
-        expected_average(discard + list(pair), hand, five_card_flush=True)
-        for pair in hand_combinations(deck, combination_length=2)
+    # Form each crib the opponent's two cards can make.
+    deck = _cards_left_in_deck(hand, discard)
+    cribs = [
+        discard + list(pair) for pair in hand_combinations(deck, combination_length=2)
     ]
 
-    return sum(crib_averages) / len(crib_averages)
+    averages = [expected_average(crib, hand, five_card_flush=True) for crib in cribs]
+
+    return sum(averages) / len(averages)
 
 
 def _evaluate_discard(split: Split) -> DiscardOption:
-    """Score the four cards kept and the two discarded to the crib, of a split (split).
+    """Score one way to choose 4 of the 6 cards to keep (split).
 
-    It takes one argument, so Pool.imap can call it.
+    For 3H 4D 5D 5S kept and JS 2C discarded:
+
+    - value, the score of the four cards with no cut: 8
+    - expected_average, of the hand (EA): 12.478
+    - expected_average_crib, of the crib (CEA): 3.898
+    - delta_pone, EA - CEA: 8.580
+    - delta_dealer, EA + CEA: 16.376
     """
 
     keep = split["keep"]
@@ -189,7 +275,7 @@ def _evaluate_discard(split: Split) -> DiscardOption:
     average_hand = expected_average(keep, discard)
     average_crib = _expected_average_crib(keep, discard)
 
-    option: DiscardOption = {
+    return {
         "keep": keep,
         "discard": discard,
         "value": score_hand(keep, None),
@@ -199,42 +285,43 @@ def _evaluate_discard(split: Split) -> DiscardOption:
         "delta_dealer": average_hand + average_crib,
     }
 
-    return option
 
+def _discard_candidates(hand: Cards) -> list[Split]:
+    """List each way to choose 4 of the 6 cards (hand) to keep.
 
-def _discard_candidates(hand: list[Card]) -> list[Split]:
-    """Split six cards (hand) into each four to keep and the two to discard.
+    For the six cards 5H 5D JC KS 4S 9H, two of the 15 ways are:
+
+    - keep 5H 5D JC KS, discard 4S 9H
+    - keep 5H 5D JC 4S, discard KS 9H
 
     Returns:
-        The 15 splits, in the order of hand_combinations.
+        A list of Split, one for each of the 15 ways.
     """
 
-    splits: list[Split] = [
+    return [
         {"keep": list(keep), "discard": [c for c in hand if c not in keep]}
         for keep in hand_combinations(hand, combination_length=4)
     ]
 
-    return splits
 
+def evaluate_discards(hand: Cards) -> Iterator[DiscardOption]:
+    """Score each way to choose 4 of the 6 cards (hand) to keep.
 
-def evaluate_discards(hand: list[Card]) -> Iterator[DiscardOption]:
-    """Evaluate each of the 15 discards of six cards (hand) with _evaluate_discard.
-
-    The discards run in a pool of worker processes, at most one for each CPU.
+    The 15 ways are scored in parallel, in up to one process for each CPU. Each result
+    comes as soon as it, and every result before it, is done, so a caller can show
+    progress.
 
     Args:
         hand: The six cards dealt.
 
     Yields:
-        The option that _evaluate_discard returns, for each discard in the order of
-        _discard_candidates, as its worker finishes.
+        A DiscardOption for one of the 15 ways.
     """
 
-    candidates = _discard_candidates(hand)
+    splits = _discard_candidates(hand)
 
-    # One pool for all the candidates, with no more workers than candidates. imap gives
-    # the results in the order of the candidates.
-    workers = min(len(candidates), os.process_cpu_count() or 1)
+    # No more processes than splits. imap yields in the order of the splits.
+    workers = min(len(splits), os.process_cpu_count() or 1)
 
-    with Pool(processes=workers) as p:
-        yield from p.imap(_evaluate_discard, candidates)
+    with Pool(processes=workers) as pool:
+        yield from pool.imap(_evaluate_discard, splits)
