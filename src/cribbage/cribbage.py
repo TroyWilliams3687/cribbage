@@ -8,7 +8,8 @@ from operator import itemgetter
 from typing import TYPE_CHECKING
 
 from .analytics import (
-    discard_consider_all_combos,
+    cut_scores,
+    evaluate_discards,
     expected_average,
 )
 
@@ -202,9 +203,11 @@ def average(
     if thrown:
         click.echo(f"Discard = {display_hand(thrown, cool=True, as_string=True)}")
 
-    cb = write_message if verbose else None
+    if verbose:
+        for i, (cut, value) in enumerate(cut_scores(cards, thrown)):
+            click.echo(format_cut_row(i, cards, cut, value))
 
-    hand_average = expected_average(cards, thrown, callback=cb)
+    hand_average = expected_average(cards, thrown)
     hand_value = score_hand(cards, None)
 
     click.echo()
@@ -255,8 +258,12 @@ def discard(ctx: click.Context, hand: tuple[str, ...], verbose: bool) -> None:
     click.echo()
     click.echo("Processing....")
 
-    cb = write_message if verbose else None
-    results = discard_consider_all_combos(cards, callback=cb)
+    results = []
+    for i, result in enumerate(evaluate_discards(cards), start=1):
+        if verbose:
+            click.echo(format_progress_row(i, result))
+
+        results.append(result)
 
     click.echo()
 
@@ -396,12 +403,6 @@ def format_breakdown(
     return lines
 
 
-def write_message(message: str) -> None:
-    """Print a message (message) from the analytics functions to stdout."""
-
-    click.echo(message)
-
-
 def display_discard_results(
     results: list[dict],
     processing_message: str,
@@ -410,7 +411,7 @@ def display_discard_results(
     """Print a heading (processing_message), then one row for each result.
 
     Args:
-        results: The results of discard_consider_all_combos, in the order to print.
+        results: The results of evaluate_discards, in the order to print.
         processing_message: The heading.
         delta_key: The key of the delta to print, delta_pone or delta_dealer.
     """
@@ -426,7 +427,7 @@ def format_discard_row(i: int, result: dict, delta_key: str) -> str:
 
     Args:
         i: The number of the row.
-        result: One result of discard_consider_all_combos.
+        result: One result of evaluate_discards.
         delta_key: The key of the delta to show, delta_pone or delta_dealer.
     """
 
@@ -441,3 +442,23 @@ def format_discard_row(i: int, result: dict, delta_key: str) -> str:
             f"Δ = {result[delta_key]:>6.3f}",
         ]
     )
+
+
+def format_cut_row(i: int, hand: list[Card], cut: Card, value: int) -> str:
+    """Form the row of one cut (cut), with its number (i) and the score (value).
+
+    The row shows the cards of hand in sort order, then the cut.
+    """
+
+    cards = display_hand(sorted(hand) + [cut], cool=True, as_string=True)
+
+    return f"{i:>2}: {cards} = {value:>2}"
+
+
+def format_progress_row(i: int, result: dict) -> str:
+    """Form the row of one discard (result) as it finishes, with its number (i)."""
+
+    kept = display_hand(sorted(result["hand"]), cool=True, as_string=True)
+    thrown = display_hand(sorted(result["discard"]), cool=True, as_string=True)
+
+    return f"{i:>2} H = {kept} D = {thrown}"

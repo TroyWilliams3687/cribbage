@@ -7,7 +7,9 @@ from cribbage.cards import Card, score_breakdown
 from cribbage.cribbage import (
     find_repeats,
     format_breakdown,
+    format_cut_row,
     format_discard_row,
+    format_progress_row,
     read_cards,
 )
 
@@ -158,3 +160,37 @@ def test_format_discard_row():
     assert row == (
         " 1 3♥, 4♦, 5♦, 5♠ (8); 2♣, J♠, EA = 12.478, CEA =  3.898, Δ = 16.376"
     )
+
+
+# ---
+# format_cut_row
+
+
+def test_format_cut_row():
+    """Does a row sort the hand, put the cut last, and align the number and score?
+
+    The score only fills its place. format_cut_row does not compute it.
+    """
+
+    hand = [Card(*c) for c in ("5S", "3H", "5D", "4D")]
+
+    row = format_cut_row(3, hand, Card("2", "C"), 12)
+
+    assert row == " 3: 3♥, 4♦, 5♦, 5♠, 2♣ = 12"
+
+
+# ---
+# format_progress_row
+
+
+def test_format_progress_row():
+    """Does a row sort the cards kept and thrown, and show them as joined text?"""
+
+    result = {
+        "hand": [Card(*c) for c in ("5S", "3H", "5D", "4D")],
+        "discard": [Card(*c) for c in ("JS", "2C")],
+    }
+
+    row = format_progress_row(1, result)
+
+    assert row == " 1 H = 3♥, 4♦, 5♦, 5♠ D = 2♣, J♠"

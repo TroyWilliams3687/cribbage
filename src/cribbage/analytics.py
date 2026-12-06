@@ -7,14 +7,13 @@ from typing import TYPE_CHECKING
 
 from cribbage.cards import (
     DECK,
-    display_hand,
     hand_combinations,
     score_cuts,
     score_hand,
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Iterator
 
     from cribbage.cards import Card
 
@@ -23,12 +22,48 @@ if TYPE_CHECKING:
 # Functions
 
 
+def cut_cards(hand: list[Card], known: list[Card] | None) -> list[Card]:
+    """Form the cards of the deck that are not in hand or known, in deck order."""
+
+    excluded = set(hand) | set(known or [])
+
+    return [c for c in DECK if c not in excluded]
+
+
+def cut_scores(
+    hand: list[Card],
+    known: list[Card] | None = None,
+    five_card_flush: bool = False,
+) -> list[tuple[Card, int]]:
+    """Score four cards (hand) with each card not in hand or known as the cut.
+
+    Nibs does not count.
+
+    Args:
+        hand: The four cards to score.
+        known: The cards known to be out of the deck, other than hand. None for no
+            cards.
+        five_card_flush: Score as a crib, where only a flush of five cards counts.
+
+    Returns:
+        A list of tuples of the cut card and the score, in deck order.
+    """
+
+    deck = cut_cards(hand, known)
+    scores = score_cuts(
+        hand,
+        deck,
+        include_nibs=False,
+        five_card_flush=five_card_flush,
+    )
+
+    return list(zip(deck, scores, strict=True))
+
+
 def expected_average(
     hand: list[Card],
     known: list[Card] | None = None,
     five_card_flush: bool = False,
-    *,
-    callback: Callable[[str], None] | None = None,
 ) -> float:
     """Compute the expected average score of four cards (hand) over all cuts.
 
@@ -40,28 +75,19 @@ def expected_average(
         known: The cards known to be out of the deck, other than hand. None for no
             cards.
         five_card_flush: Score as a crib, where only a flush of five cards counts.
-        callback: A function that receives one line of text for each cut, with the
-            cards and the score. None for no text.
     """
-
-    # The deck without the cards of the hand and the known cards
-    excluded = set(hand) | set(known or [])
-    deck = [c for c in DECK if c not in excluded]
 
     scores = score_cuts(
         hand,
-        deck,
+        cut_cards(hand, known),
         include_nibs=False,
         five_card_flush=five_card_flush,
     )
-    total = sum(scores)
 
-    if callback:
-        for i, (cut, value) in enumerate(zip(deck, scores, strict=True)):
-            cards = display_hand(sorted(hand) + [cut], cool=True, as_string=True)
-            callback(f"{i:>2}: {cards} = {value:>2}")
+    # NOTE: This calls score_cuts, not cut_scores, so it forms no tuples of cut and
+    # score. expected_average_crib calls it 1,035 times for each discard.
 
-    return total / len(deck)
+    return sum(scores) / len(scores)
 
 
 def crib_average(crib: list[Card], known: list[Card]) -> float:
@@ -96,41 +122,27 @@ def expected_average_crib(hand: list[Card], discard: list[Card]) -> float:
     return sum(crib_averages) / len(crib_averages)
 
 
-def discard_consider_all_combos(
-    hand: list[Card],
-    *,
-    callback: Callable[[str], None] | None = None,
-) -> list[dict]:
+def evaluate_discards(hand: list[Card]) -> Iterator[dict]:
     """Evaluate each of the 15 discards of six cards (hand) with evaluate_discard.
+
+    Each discard runs in a worker process of its own.
 
     Args:
         hand: The six cards dealt.
-        callback: A function that receives one line of text for each discard, with the
-            cards kept and the cards discarded. None for no text.
 
-    Returns:
-        A list of the dicts that evaluate_discard returns, in the order of
-        discard_candidates.
+    Yields:
+        The dict that evaluate_discard returns, for each discard in the order of
+        discard_candidates, as its worker finishes.
     """
 
     candidates = discard_candidates(hand)
 
     # One pool for all the candidates, with no more workers than candidates. imap gives
-    # the results in the order of the candidates, so the callback runs in this process
-    # as each one finishes.
+    # the results in the order of the candidates.
     workers = min(len(candidates), os.process_cpu_count() or 1)
 
-    combos = []
     with Pool(processes=workers) as p:
-        for i, values in enumerate(p.imap(evaluate_split, candidates), start=1):
-            if callback:
-                kept = display_hand(sorted(values["hand"]), cool=True)
-                thrown = display_hand(sorted(values["discard"]), cool=True)
-                callback(f"{i:>2} H = {kept} D = {thrown}")
-
-            combos.append(values)
-
-    return combos
+        yield from p.imap(evaluate_split, candidates)
 
 
 def discard_candidates(hand: list[Card]) -> list[tuple[list[Card], list[Card]]]:

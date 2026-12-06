@@ -2,15 +2,60 @@
 
 import pytest
 
-from cribbage.cards import Card
+from cribbage.cards import Card, DECK
 
 from cribbage.analytics import (
     crib_average,
+    cut_scores,
     discard_candidates,
     evaluate_discard,
     expected_average,
     expected_average_crib,
 )
+
+
+# ---
+# cut_scores
+
+CUT_SCORES = [
+    pytest.param(("5H", "5D", "JC", "KS"), False, "5S", 20, id="three-fives"),
+    pytest.param(("5H", "5D", "JC", "KS"), False, "5C", 21, id="nobs"),
+    pytest.param(("5H", "5D", "JC", "KS"), False, "QH", 17, id="run-J-Q-K"),
+    pytest.param(("2C", "4C", "8C", "QC"), False, "AD", 8, id="hand-flush"),
+    pytest.param(("2C", "4C", "8C", "QC"), True, "AD", 4, id="crib-no-flush"),
+]
+
+# NOTE: Hand counts. 5H 5D JC KS with 5S: six fives with a ten (12), the three fives
+# (2) and three pairs (6). With 5C: the same 20 and nobs (1). With QH: six fives with a
+# ten (12), the pair (2) and the run J-Q-K (3). 2C 4C 8C QC with AD: A+4+Q and A+2+4+8
+# (4), and the four-card flush (4) only by the hand rule.
+
+
+@pytest.mark.parametrize("hand, five_card_flush, cut, expected", CUT_SCORES)
+def test_cut_scores(hand, five_card_flush, cut, expected):
+    """Does the score of the hand with each cut match a hand count?"""
+
+    cards = [Card(*c) for c in hand]
+
+    scores = dict(cut_scores(cards, five_card_flush=five_card_flush))
+
+    assert scores[Card(*cut)] == expected
+
+
+def test_cut_scores_cuts():
+    """Is each card not in the hand or known a cut, once, and do the scores total 572?
+
+    572 is the total over the 46 cuts of 5H 5D JC KS, with 4S 9H known, from the bug
+    report of 2026-12-05.
+    """
+
+    cards = [Card(*c) for c in ("5H", "5D", "JC", "KS")]
+    known = [Card(*c) for c in ("4S", "9H")]
+
+    rows = cut_scores(cards, known)
+
+    assert [cut for cut, _ in rows] == [c for c in DECK if c not in cards + known]
+    assert sum(value for _, value in rows) == 572
 
 
 # ---
