@@ -6,10 +6,10 @@ from cribbage.cards import Card, DECK
 
 from cribbage.analytics import (
     cut_scores,
-    discard_candidates,
-    evaluate_discard,
+    _discard_candidates,
+    _evaluate_discard,
     expected_average,
-    expected_average_crib,
+    _expected_average_crib,
 )
 
 
@@ -102,7 +102,7 @@ def test_expected_average_flush_rule():
 
 
 # ---
-# expected_average_crib
+# _expected_average_crib
 
 BUG_REPORT_CRIB_AVERAGES = [
     pytest.param(("5H", "5D", "JC", "KS"), ("4S", "9H"), 4.1862, id="5-5-J-K"),
@@ -124,7 +124,7 @@ def test_expected_average_crib_bug_report(hand, discard, expected):
     cards = [Card(*c) for c in hand]
     thrown = [Card(*c) for c in discard]
 
-    assert expected_average_crib(cards, thrown) == pytest.approx(expected, abs=5e-5)
+    assert _expected_average_crib(cards, thrown) == pytest.approx(expected, abs=5e-5)
 
 
 STORED_CRIB_FLUSH_AVERAGE = 4.58794466403162
@@ -147,13 +147,13 @@ def test_expected_average_crib_flush_rule():
     cards = [Card(*c) for c in ("3H", "5D", "7S", "9H")]
     thrown = [Card(*c) for c in ("2C", "4C")]
 
-    assert expected_average_crib(cards, thrown) == pytest.approx(
+    assert _expected_average_crib(cards, thrown) == pytest.approx(
         STORED_CRIB_FLUSH_AVERAGE
     )
 
 
 # ---
-# discard_candidates
+# _discard_candidates
 
 
 def test_discard_candidates():
@@ -161,7 +161,7 @@ def test_discard_candidates():
 
     hand = [Card(*c) for c in ("5H", "5D", "JC", "KS", "4S", "9H")]
 
-    splits = discard_candidates(hand)
+    splits = _discard_candidates(hand)
 
     assert len(splits) == 15
     assert len({frozenset(s["keep"]) for s in splits}) == 15
@@ -171,7 +171,7 @@ def test_discard_candidates():
 
 
 # ---
-# evaluate_discard
+# _evaluate_discard
 
 
 def test_evaluate_discard():
@@ -186,7 +186,7 @@ def test_evaluate_discard():
     keep = [Card(*c) for c in ("5H", "5D", "JC", "KS")]
     discard = [Card(*c) for c in ("4S", "9H")]
 
-    values = evaluate_discard({"keep": keep, "discard": discard})
+    values = _evaluate_discard({"keep": keep, "discard": discard})
 
     assert values["keep"] == keep
     assert values["discard"] == discard

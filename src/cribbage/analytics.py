@@ -80,7 +80,7 @@ class DiscardOption(TypedDict, closed=True):
 # Functions
 
 
-def cut_cards(hand: list[Card], known: list[Card] | None) -> list[Card]:
+def _cut_cards(hand: list[Card], known: list[Card] | None) -> list[Card]:
     """Form the cards of the deck that are not in hand or known.
 
     The cards keep the order of the deck.
@@ -110,7 +110,7 @@ def cut_scores(
         The score with each cut, in deck order.
     """
 
-    deck = cut_cards(hand, known)
+    deck = _cut_cards(hand, known)
     scores = score_cuts(
         hand,
         deck,
@@ -144,18 +144,18 @@ def expected_average(
 
     scores = score_cuts(
         hand,
-        cut_cards(hand, known),
+        _cut_cards(hand, known),
         include_nibs=False,
         five_card_flush=five_card_flush,
     )
 
     # NOTE: This calls score_cuts, not cut_scores, so it forms no tuples of cut and
-    # score. expected_average_crib calls it 1,035 times for each discard.
+    # score. _expected_average_crib calls it 1,035 times for each discard.
 
     return sum(scores) / len(scores)
 
 
-def expected_average_crib(hand: list[Card], discard: list[Card]) -> float:
+def _expected_average_crib(hand: list[Card], discard: list[Card]) -> float:
     """Compute the expected average score of the crib that two cards (discard) start.
 
     The other two cards of the crib are each pair of cards not in hand or discard. The
@@ -167,7 +167,7 @@ def expected_average_crib(hand: list[Card], discard: list[Card]) -> float:
         discard: The two cards discarded to the crib.
     """
 
-    deck = cut_cards(hand, discard)
+    deck = _cut_cards(hand, discard)
 
     crib_averages = [
         expected_average(discard + list(pair), hand, five_card_flush=True)
@@ -177,30 +177,32 @@ def expected_average_crib(hand: list[Card], discard: list[Card]) -> float:
     return sum(crib_averages) / len(crib_averages)
 
 
-def evaluate_discards(hand: list[Card]) -> Iterator[DiscardOption]:
-    """Evaluate each of the 15 discards of six cards (hand) with evaluate_discard.
+def _evaluate_discard(split: Split) -> DiscardOption:
+    """Score the four cards kept and the two discarded to the crib, of a split (split).
 
-    The discards run in a pool of worker processes, at most one for each CPU.
-
-    Args:
-        hand: The six cards dealt.
-
-    Yields:
-        The option that evaluate_discard returns, for each discard in the order of
-        discard_candidates, as its worker finishes.
+    It takes one argument, so Pool.imap can call it.
     """
 
-    candidates = discard_candidates(hand)
+    keep = split["keep"]
+    discard = split["discard"]
 
-    # One pool for all the candidates, with no more workers than candidates. imap gives
-    # the results in the order of the candidates.
-    workers = min(len(candidates), os.process_cpu_count() or 1)
+    average_hand = expected_average(keep, discard)
+    average_crib = _expected_average_crib(keep, discard)
 
-    with Pool(processes=workers) as p:
-        yield from p.imap(evaluate_discard, candidates)
+    option: DiscardOption = {
+        "keep": keep,
+        "discard": discard,
+        "value": score_hand(keep, None),
+        "expected_average": average_hand,
+        "expected_average_crib": average_crib,
+        "delta_pone": average_hand - average_crib,
+        "delta_dealer": average_hand + average_crib,
+    }
+
+    return option
 
 
-def discard_candidates(hand: list[Card]) -> list[Split]:
+def _discard_candidates(hand: list[Card]) -> list[Split]:
     """Split six cards (hand) into each four to keep and the two to discard.
 
     Returns:
@@ -215,26 +217,24 @@ def discard_candidates(hand: list[Card]) -> list[Split]:
     return splits
 
 
-def evaluate_discard(split: Split) -> DiscardOption:
-    """Score the four cards kept and the two discarded to the crib, of a split (split).
+def evaluate_discards(hand: list[Card]) -> Iterator[DiscardOption]:
+    """Evaluate each of the 15 discards of six cards (hand) with _evaluate_discard.
 
-    It takes one argument, so Pool.imap can call it.
+    The discards run in a pool of worker processes, at most one for each CPU.
+
+    Args:
+        hand: The six cards dealt.
+
+    Yields:
+        The option that _evaluate_discard returns, for each discard in the order of
+        _discard_candidates, as its worker finishes.
     """
 
-    keep = split["keep"]
-    discard = split["discard"]
+    candidates = _discard_candidates(hand)
 
-    average_hand = expected_average(keep, discard)
-    average_crib = expected_average_crib(keep, discard)
+    # One pool for all the candidates, with no more workers than candidates. imap gives
+    # the results in the order of the candidates.
+    workers = min(len(candidates), os.process_cpu_count() or 1)
 
-    option: DiscardOption = {
-        "keep": keep,
-        "discard": discard,
-        "value": score_hand(keep, None),
-        "expected_average": average_hand,
-        "expected_average_crib": average_crib,
-        "delta_pone": average_hand - average_crib,
-        "delta_dealer": average_hand + average_crib,
-    }
-
-    return option
+    with Pool(processes=workers) as p:
+        yield from p.imap(_evaluate_discard, candidates)
