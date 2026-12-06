@@ -29,14 +29,6 @@ from cribbage.cards import (
 # Card
 
 
-def test_card_init_upper_case():
-    """Does a card given in lower case hold its rank and suit in upper case?"""
-
-    c = Card("t", "d")
-
-    assert (c.rank, c.suit) == ("T", "D")
-
-
 BAD_CARDS = [
     pytest.param("H5", id="suit-then-rank"),
     pytest.param("SS", id="suit-as-rank"),
@@ -442,7 +434,7 @@ def test_find_combinations(hand, cut, expected):
     found = find_combinations(cards, cut_card)
 
     # Each category but nobs holds combinations. nobs holds single cards.
-    shown = {
+    shown: dict[str, list[tuple[str, ...]] | list[str]] = {
         key: [tuple(str(c) for c in combo) for combo in found[key]]
         for key in ("fifteen", "pair", "run")
     }

@@ -3,6 +3,7 @@
 import pytest
 
 from cribbage.cards import Card, score_breakdown
+from typing import TYPE_CHECKING
 
 from cribbage.cribbage import (
     find_repeats,
@@ -12,6 +13,24 @@ from cribbage.cribbage import (
     format_progress_row,
     read_cards,
 )
+
+if TYPE_CHECKING:
+    from cribbage.analytics import DiscardOption
+
+
+# ---
+# Constants
+
+# One discard option, for the row formats. The averages only fill their places.
+OPTION: DiscardOption = {
+    "keep": [Card(*c) for c in ("5S", "3H", "5D", "4D")],
+    "discard": [Card(*c) for c in ("JS", "2C")],
+    "value": 8,
+    "expected_average": 12.478,
+    "expected_average_crib": 3.898,
+    "delta_pone": 8.58,
+    "delta_dealer": 16.376,
+}
 
 
 # ---
@@ -145,17 +164,7 @@ def test_format_breakdown_empty_category():
 def test_format_discard_row():
     """Does a row sort the cards kept and thrown, and show the chosen delta?"""
 
-    result = {
-        "keep": [Card(*c) for c in ("5S", "3H", "5D", "4D")],
-        "value": 8,
-        "discard": [Card(*c) for c in ("JS", "2C")],
-        "expected_average": 12.478,
-        "expected_average_crib": 3.898,
-        "delta_pone": 8.58,
-        "delta_dealer": 16.376,
-    }
-
-    row = format_discard_row(1, result, "delta_dealer")
+    row = format_discard_row(1, OPTION, "delta_dealer")
 
     assert row == (
         " 1 3♥, 4♦, 5♦, 5♠ (8); 2♣, J♠, EA = 12.478, CEA =  3.898, Δ = 16.376"
@@ -186,11 +195,6 @@ def test_format_cut_row():
 def test_format_progress_row():
     """Does a row sort the cards kept and thrown, and show them as joined text?"""
 
-    result = {
-        "keep": [Card(*c) for c in ("5S", "3H", "5D", "4D")],
-        "discard": [Card(*c) for c in ("JS", "2C")],
-    }
-
-    row = format_progress_row(1, result)
+    row = format_progress_row(1, OPTION)
 
     assert row == " 1 H = 3♥, 4♦, 5♦, 5♠ D = 2♣, J♠"

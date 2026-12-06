@@ -153,8 +153,7 @@ CARD_SYMBOLS: dict[tuple[Rank, Suit], str] = {
 class Card:
     """A playing card, as a rank and a suit.
 
-    A card given in lower case holds its rank and suit in upper case.
-    Card.parse("6D") reads a card from its text.
+    Card.parse("6D") reads a card from its text, in either case.
 
     Args:
         rank: The rank, one of RANKS.
@@ -165,17 +164,13 @@ class Card:
     suit: Suit
 
     def __post_init__(self) -> None:
-        """Check the rank and the suit, and store them in upper case.
+        """Check the rank and the suit.
 
         A Literal type is not checked at run time, so this checks the values.
 
         Raises:
             ValueError: If the rank is not in RANKS, or the suit is not in SUITS.
         """
-
-        # The class is frozen, so the upper case values go in by object.__setattr__.
-        object.__setattr__(self, "rank", self.rank.upper())
-        object.__setattr__(self, "suit", self.suit.upper())
 
         if self.rank not in RANKS:
             raise ValueError(f"INVALID Rank ({self.rank})! Must be one of: {RANKS}!")
@@ -185,16 +180,28 @@ class Card:
 
     @classmethod
     def parse(cls, text: str) -> Card:
-        """Read a card from its text, a rank and a suit, as 5H.
+        """Read a card from its text, a rank and a suit in either case, as 5H or 5h.
 
         Raises:
-            ValueError: If the text is not two letters.
+            ValueError: If any of these holds:
+                - the text is not two letters
+                - the rank is not in RANKS
+                - the suit is not in SUITS
         """
 
         if len(text) != 2:
             raise ValueError(f"{text} is not two letters.")
 
-        return cls(text[0], text[1])
+        rank, suit = text.upper()
+
+        # These checks also tell the type checker that rank is a Rank and suit a Suit.
+        if rank not in RANKS:
+            raise ValueError(f"{text} has no rank in RANKS.")
+
+        if suit not in SUITS:
+            raise ValueError(f"{text} has no suit in SUITS.")
+
+        return cls(rank, suit)
 
     def display(self, style: Style) -> str:
         """Form the text of the card in a style (style).
