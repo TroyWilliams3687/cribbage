@@ -346,7 +346,7 @@ def find_runs(hand: Sequence[Card]) -> list[list[Card]]:
         # Split the combo, sorted by rank, into runs of consecutive ranks. In a run, the
         # place of each card in the sorted combo less its rank is the same, so groupby
         # on that difference gives one group for each run.
-        for k, g in groupby(
+        for _, g in groupby(
             enumerate(sorted(combo)),
             lambda x: x[0] - x[1].sort_value(component="rank"),
         ):
@@ -364,9 +364,9 @@ def find_runs(hand: Sequence[Card]) -> list[list[Card]]:
                 continue
 
             # Remove the runs already found that this run holds.
-            l = [candidate.issuperset(s) for s in runs]
-            if any(l):
-                runs = [r for r, t in zip(runs, l) if not t]
+            held = [candidate.issuperset(s) for s in runs]
+            if any(held):
+                runs = [r for r, h in zip(runs, held, strict=True) if not h]
 
             # A candidate equal to a run already found is a subset of it, and was
             # skipped above.

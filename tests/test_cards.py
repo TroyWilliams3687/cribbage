@@ -115,6 +115,12 @@ def test_card_sort(texts, expected):
     assert tuple(str(c) for c in cards) == expected
 
 
+def test_card_not_less_than_itself():
+    """Is a card not less than an equal card?"""
+
+    assert not Card("5", "H") < Card("5", "H")
+
+
 # ---
 # Card.cool_display
 
@@ -398,11 +404,23 @@ COMBINATIONS = [
         {"fifteen": [], "pair": [], "run": [], "nobs": ["JS"]},
         id="nobs",
     ),
+    pytest.param(
+        ("5H", "5D", "JC", "KS"),
+        None,
+        {
+            "fifteen": [("5H", "JC"), ("5H", "KS"), ("5D", "JC"), ("5D", "KS")],
+            "pair": [("5H", "5D")],
+            "run": [],
+            "nobs": [],
+        },
+        id="no-cut",
+    ),
 ]
 
 # NOTE: Each dict is a hand count. 4-5-5-6 with a queen has 5 + Q twice and 4 + 5 + 6
 # twice, the pair of fives, and the double run 4-5-6. 3-2-6-8-3 has only the pair of
-# threes. The jack of spades with a cut of spades is nobs.
+# threes. The jack of spades with a cut of spades is nobs. With no cut, 5-5-J-K has
+# each five with the jack and with the king, and the pair of fives.
 
 
 @pytest.mark.parametrize("hand, cut, expected", COMBINATIONS)
@@ -410,8 +428,9 @@ def test_find_combinations(hand, cut, expected):
     """Does each category hold the combinations of the hand count?"""
 
     cards = [Card(*c) for c in hand]
+    cut_card = Card(*cut) if cut else None
 
-    found = find_combinations(cards, Card(*cut))
+    found = find_combinations(cards, cut_card)
 
     # Each category but nobs holds combinations. nobs holds single cards.
     shown = {

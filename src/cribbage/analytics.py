@@ -58,7 +58,7 @@ def expected_average(
     total = sum(scores)
 
     if callback:
-        for i, (cut, value) in enumerate(zip(deck, scores)):
+        for i, (cut, value) in enumerate(zip(deck, scores, strict=True)):
             cards = display_hand(sorted(hand) + [cut], cool=True, as_string=True)
             callback(f"{i:>2}: {cards} = {value:>2}")
 
