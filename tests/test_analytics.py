@@ -37,7 +37,8 @@ def test_cut_scores(hand, five_card_flush, cut, expected):
 
     cards = [Card(*c) for c in hand]
 
-    scores = dict(cut_scores(cards, five_card_flush=five_card_flush))
+    rows = cut_scores(cards, five_card_flush=five_card_flush)
+    scores = {row["cut"]: row["score"] for row in rows}
 
     assert scores[Card(*cut)] == expected
 
@@ -54,8 +55,8 @@ def test_cut_scores_cuts():
 
     rows = cut_scores(cards, known)
 
-    assert [cut for cut, _ in rows] == [c for c in DECK if c not in cards + known]
-    assert sum(value for _, value in rows) == 572
+    assert [row["cut"] for row in rows] == [c for c in DECK if c not in cards + known]
+    assert sum(row["score"] for row in rows) == 572
 
 
 # ---
@@ -157,10 +158,10 @@ def test_discard_candidates():
     splits = discard_candidates(hand)
 
     assert len(splits) == 15
-    assert len({frozenset(keep) for keep, _ in splits}) == 15
-    assert all(len(keep) == 4 and len(discard) == 2 for keep, discard in splits)
-    assert all(sorted(keep + discard) == sorted(hand) for keep, discard in splits)
-    assert (hand[:4], hand[4:]) in splits
+    assert len({frozenset(s["keep"]) for s in splits}) == 15
+    assert all(len(s["keep"]) == 4 and len(s["discard"]) == 2 for s in splits)
+    assert all(sorted(s["keep"] + s["discard"]) == sorted(hand) for s in splits)
+    assert {"keep": hand[:4], "discard": hand[4:]} in splits
 
 
 # ---

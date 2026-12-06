@@ -208,8 +208,8 @@ def average(
         click.echo(f"Discard = {display_hand(thrown, 'symbols')}")
 
     if verbose:
-        for i, (cut, value) in enumerate(cut_scores(cards, thrown)):
-            click.echo(format_cut_row(i, cards, cut, value))
+        for i, row in enumerate(cut_scores(cards, thrown)):
+            click.echo(format_cut_row(i, cards, row["cut"], row["score"]))
 
     hand_average = expected_average(cards, thrown)
     hand_value = score_hand(cards, None)

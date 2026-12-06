@@ -21,15 +21,34 @@ if TYPE_CHECKING:
 # ---
 # Types
 
-# The four cards kept, and the two discarded to the crib.
-type Split = tuple[list[Card], list[Card]]
-
 # The key of the delta that a player ranks the discards by.
 type DeltaKey = Literal["delta_pone", "delta_dealer"]
 
 
 # ---
 # Classes
+
+
+class CutScore(TypedDict, closed=True):
+    """The score of a hand with one cut card.
+
+    A plain dict at run time. Build it as a dict literal. A call of the class is
+    slower.
+    """
+
+    cut: ReadOnly[Card]
+    score: ReadOnly[int]
+
+
+class Split(TypedDict, closed=True):
+    """Four cards to keep, and the two to discard to the crib.
+
+    A plain dict at run time. Build it as a dict literal. A call of the class is
+    slower.
+    """
+
+    keep: ReadOnly[list[Card]]
+    discard: ReadOnly[list[Card]]
 
 
 class DiscardOption(TypedDict, closed=True):
@@ -76,7 +95,7 @@ def cut_scores(
     hand: list[Card],
     known: list[Card] | None = None,
     five_card_flush: bool = False,
-) -> list[tuple[Card, int]]:
+) -> list[CutScore]:
     """Score four cards (hand) with each card not in hand or known as the cut.
 
     Nibs does not count.
@@ -88,7 +107,7 @@ def cut_scores(
         five_card_flush: Score as a crib, where only a flush of five cards counts.
 
     Returns:
-        A list of tuples of the cut card and the score, in deck order.
+        The score with each cut, in deck order.
     """
 
     deck = cut_cards(hand, known)
@@ -99,7 +118,11 @@ def cut_scores(
         five_card_flush=five_card_flush,
     )
 
-    return list(zip(deck, scores, strict=True))
+    rows: list[CutScore] = [
+        {"cut": cut, "score": score} for cut, score in zip(deck, scores, strict=True)
+    ]
+
+    return rows
 
 
 def expected_average(
@@ -193,19 +216,21 @@ def discard_candidates(hand: list[Card]) -> list[Split]:
         The 15 splits, in the order of hand_combinations.
     """
 
-    return [
-        (list(keep), [c for c in hand if c not in keep])
+    splits: list[Split] = [
+        {"keep": list(keep), "discard": [c for c in hand if c not in keep]}
         for keep in hand_combinations(hand, combination_length=4)
     ]
+
+    return splits
 
 
 def evaluate_split(split: Split) -> DiscardOption:
     """Evaluate a split, as discard_candidates returns, with evaluate_discard.
 
-    Pool.imap passes one argument, so this unpacks the split.
+    Pool.imap passes one argument, so this reads the fields of the split.
     """
 
-    return evaluate_discard(*split)
+    return evaluate_discard(split["keep"], split["discard"])
 
 
 def evaluate_discard(keep: list[Card], discard: list[Card]) -> DiscardOption:
