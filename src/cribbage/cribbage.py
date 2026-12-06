@@ -15,6 +15,7 @@ from .analytics import (
 
 from .cards import (
     Card,
+    Style,
     display_hand,
     score_breakdown,
     score_hand,
@@ -23,7 +24,7 @@ from .cards import (
 
 if TYPE_CHECKING:
     from .analytics import DeltaKey, DiscardOption
-    from .cards import Cards, Combinations, Points, Style
+    from .cards import Cards, Combinations, Points
     from collections.abc import Iterable
 
 
@@ -145,7 +146,7 @@ def score(
         cuts[0],
         combinations,
         points,
-        style="letters" if basic else "symbols",
+        style=Style.LETTERS if basic else Style.SYMBOLS,
     )
 
     click.echo()
@@ -201,10 +202,10 @@ def average(
     cards, thrown = check_cards(ctx, hand, discard)
 
     click.echo()
-    click.echo(f"Hand    = {display_hand(cards, 'symbols')}")
+    click.echo(f"Hand    = {display_hand(cards, Style.SYMBOLS)}")
 
     if thrown:
-        click.echo(f"Discard = {display_hand(thrown, 'symbols')}")
+        click.echo(f"Discard = {display_hand(thrown, Style.SYMBOLS)}")
 
     if verbose:
         by_cut = sorted(cut_scores(cards, thrown), key=itemgetter("cut"))
@@ -310,7 +311,7 @@ def check_cards(ctx: click.Context, *groups: Iterable[str]) -> list[Cards]:
 
     repeats = find_repeats(chain.from_iterable(cards))
     if repeats:
-        shown = display_hand(repeats, "letters")
+        shown = display_hand(repeats, Style.LETTERS)
         verb = "appears" if len(repeats) == 1 else "appear"
         click.echo(f"{shown} {verb} more than once. Give each card once.", err=True)
         ctx.exit(0)
@@ -433,8 +434,8 @@ def format_discard_row(i: int, result: DiscardOption, delta_key: DeltaKey) -> st
         delta_key: The key of the delta to show, delta_pone or delta_dealer.
     """
 
-    kept = display_hand(sorted(result["keep"]), "symbols")
-    thrown = display_hand(sorted(result["discard"]), "symbols")
+    kept = display_hand(sorted(result["keep"]), Style.SYMBOLS)
+    thrown = display_hand(sorted(result["discard"]), Style.SYMBOLS)
 
     return ", ".join(
         [
@@ -452,7 +453,7 @@ def format_cut_row(i: int, hand: Cards, cut: Card, value: int) -> str:
     The row shows the cards of hand in sort order, then the cut.
     """
 
-    cards = display_hand(sorted(hand) + [cut], "symbols")
+    cards = display_hand(sorted(hand) + [cut], Style.SYMBOLS)
 
     return f"{i:>2}: {cards} = {value:>2}"
 
@@ -460,7 +461,7 @@ def format_cut_row(i: int, hand: Cards, cut: Card, value: int) -> str:
 def format_progress_row(i: int, result: DiscardOption) -> str:
     """Form the row of one discard (result) as it finishes, with its number (i)."""
 
-    kept = display_hand(sorted(result["keep"]), "symbols")
-    thrown = display_hand(sorted(result["discard"]), "symbols")
+    kept = display_hand(sorted(result["keep"]), Style.SYMBOLS)
+    thrown = display_hand(sorted(result["discard"]), Style.SYMBOLS)
 
     return f"{i:>2} H = {kept} D = {thrown}"

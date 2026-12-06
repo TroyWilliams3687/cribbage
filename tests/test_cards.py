@@ -6,21 +6,22 @@ from math import comb
 
 from cribbage.cards import (
     Card,
+    Style,
     display_hand,
-    find_combinations,
-    find_fifteens,
-    find_flushes,
-    find_nibs,
-    find_nobs,
-    find_pairs,
-    find_runs,
+    _find_combinations,
+    _find_fifteens,
+    _find_flush,
+    _find_nibs,
+    _find_nobs,
+    _find_pairs,
+    _find_runs,
     hand_combinations,
-    make_deck,
-    rank_key,
+    _make_deck,
+    _rank_key,
     score_breakdown,
     score_cuts,
     score_hand,
-    score_ranks,
+    _score_ranks,
     total,
 )
 
@@ -134,11 +135,11 @@ def test_card_not_less_than_itself():
 # Card.display
 
 CARD_DISPLAY = [
-    pytest.param("2H", "letters", "2H", id="letters"),
-    pytest.param("2H", "symbols", "2♥", id="symbols"),
-    pytest.param("2H", "cards", "\U0001f0b2", id="cards-2H"),
-    pytest.param("AS", "cards", "\U0001f0a1", id="cards-AS"),
-    pytest.param("KC", "cards", "\U0001f0de", id="cards-KC"),
+    pytest.param("2H", Style.LETTERS, "2H", id="letters"),
+    pytest.param("2H", Style.SYMBOLS, "2♥", id="symbols"),
+    pytest.param("2H", Style.CARDS, "\U0001f0b2", id="cards-2H"),
+    pytest.param("AS", Style.CARDS, "\U0001f0a1", id="cards-AS"),
+    pytest.param("KC", Style.CARDS, "\U0001f0de", id="cards-KC"),
 ]
 
 # NOTE: The symbols are from the Unicode charts. The suits are U+2660 to U+2666, and
@@ -153,13 +154,13 @@ def test_card_display(card, style, expected):
 
 
 # ---
-# make_deck
+# _make_deck
 
 
 def test_make_deck():
     """Does the deck hold 52 different cards?"""
 
-    deck = make_deck()
+    deck = _make_deck()
 
     assert len(deck) == 52
     assert len(set(deck)) == 52
@@ -169,9 +170,9 @@ def test_make_deck():
 # display_hand
 
 DISPLAY_HAND = [
-    pytest.param("letters", "2H, TS", id="letters"),
-    pytest.param("symbols", "2♥, T♠", id="symbols"),
-    pytest.param("cards", "\U0001f0b2, \U0001f0aa", id="cards"),
+    pytest.param(Style.LETTERS, "2H, TS", id="letters"),
+    pytest.param(Style.SYMBOLS, "2♥, T♠", id="symbols"),
+    pytest.param(Style.CARDS, "\U0001f0b2, \U0001f0aa", id="cards"),
 ]
 
 
@@ -217,7 +218,7 @@ def test_hand_combinations_one_length():
 
 
 # ---
-# find_fifteens
+# _find_fifteens
 
 FIFTEENS = [
     pytest.param(
@@ -238,13 +239,13 @@ def test_find_fifteens(texts, expected):
 
     cards = [Card(*c) for c in texts]
 
-    found = [tuple(str(c) for c in combo) for combo in find_fifteens(cards)]
+    found = [tuple(str(c) for c in combo) for combo in _find_fifteens(cards)]
 
     assert found == expected
 
 
 # ---
-# find_pairs
+# _find_pairs
 
 PAIRS = [
     pytest.param(
@@ -255,7 +256,7 @@ PAIRS = [
     pytest.param(("TC", "5D", "6H", "7C", "8S"), [], id="none"),
 ]
 
-# NOTE: Three of a kind gives three pairs. find_pairs does not sort, so each pair keeps
+# NOTE: Three of a kind gives three pairs. _find_pairs does not sort, so each pair keeps
 # the order of the hand.
 
 
@@ -265,13 +266,13 @@ def test_find_pairs(texts, expected):
 
     cards = [Card(*c) for c in texts]
 
-    found = [tuple(str(c) for c in pair) for pair in find_pairs(cards)]
+    found = [tuple(str(c) for c in pair) for pair in _find_pairs(cards)]
 
     assert found == expected
 
 
 # ---
-# find_runs
+# _find_runs
 
 RUNS = [
     pytest.param(
@@ -292,7 +293,7 @@ def test_find_runs(texts, expected):
 
     cards = [Card(*c) for c in texts]
 
-    found = [[str(c) for c in run] for run in find_runs(cards)]
+    found = [[str(c) for c in run] for run in _find_runs(cards)]
 
     assert found == expected
 
@@ -308,20 +309,20 @@ RUNS_ACROSS_9_AND_10 = [
 def test_find_runs_across_9_and_10(hand):
     """Is a run of four that crosses 9 and 10 one run of four cards?
 
-    Bug found on 2026-12-05. Card.sort_value gave T the rank value 11, so find_runs saw
+    Bug found on 2026-12-05. Card.sort_value gave T the rank value 11, so _find_runs saw
     a gap between 9 and T, and split each of these runs. The bug report provided the
     7-8-9-T case. The other two cases confirm the same gap.
     """
 
     cards = [Card(*c) for c in hand]
 
-    runs = find_runs(cards)
+    runs = _find_runs(cards)
 
     assert [[str(c) for c in run] for run in runs] == [list(hand)]
 
 
 # ---
-# find_flushes
+# _find_flush
 
 FLUSHES = [
     pytest.param(("2C", "3C", "4C", "8C"), "QS", ["2C", "3C", "4C", "8C"], id="four"),
@@ -338,12 +339,12 @@ FLUSHES = [
 
 
 @pytest.mark.parametrize("hand, cut, expected", FLUSHES)
-def test_find_flushes(hand, cut, expected):
+def test_find_flush(hand, cut, expected):
     """Is a flush only four cards of the hand, or those four and the cut card?"""
 
     cards = [Card(*c) for c in hand]
 
-    found = [str(c) for c in find_flushes(cards, Card(*cut))]
+    found = [str(c) for c in _find_flush(cards, Card(*cut))]
 
     assert found == expected
 
@@ -373,8 +374,19 @@ def test_score_hand_flush(hand, cut, crib, expected):
     assert score_hand(cards, Card(*cut), five_card_flush=crib) == expected
 
 
+def test_score_hand_no_cut():
+    """Does a hand with no cut score its hand count?
+
+    By hand, 5-5-J-K alone scores four fifteens (8) and a pair (2), for 10.
+    """
+
+    cards = [Card(*c) for c in ("5H", "5D", "JC", "KS")]
+
+    assert score_hand(cards, None) == 10
+
+
 # ---
-# find_combinations and score
+# _find_combinations and score
 
 COMBINATIONS = [
     pytest.param(
@@ -431,7 +443,7 @@ def test_find_combinations(hand, cut, expected):
     cards = [Card(*c) for c in hand]
     cut_card = Card(*cut) if cut else None
 
-    found = find_combinations(cards, cut_card)
+    found = _find_combinations(cards, cut_card)
 
     # Each category but nobs holds combinations. nobs holds single cards.
     shown: dict[str, list[tuple[str, ...]] | list[str]] = {
@@ -445,7 +457,7 @@ def test_find_combinations(hand, cut, expected):
 
 
 # ---
-# score_ranks
+# _score_ranks
 
 SCORE_RANKS = [
     # Eight fifteens (16) and six pairs (12).
@@ -467,11 +479,11 @@ def test_score_ranks(ranks, expected):
 
     cards = [Card(r, "H") for r in ranks]
 
-    assert score_ranks(rank_key(cards)) == expected
+    assert _score_ranks(_rank_key(cards)) == expected
 
 
 # ---
-# rank_key
+# _rank_key
 
 RANK_KEYS = [
     pytest.param(("A",), 1, id="A"),
@@ -490,7 +502,7 @@ def test_rank_key(ranks, expected):
 
     cards = [Card(r, "H") for r in ranks]
 
-    assert rank_key(cards) == expected
+    assert _rank_key(cards) == expected
 
 
 # ---
@@ -508,8 +520,6 @@ SCORE_CUTS = [
         ("2H", "3D", "4S", "9C"), ("JD",), False, False, [7], id="pone-no-nibs"
     ),
     pytest.param(("2H", "3D", "4S", "9C"), ("JD",), True, False, [9], id="dealer-nibs"),
-    # With no cut, the hand 5-5-J-K alone scores four fifteens (8) and a pair (2).
-    pytest.param(("5H", "5D", "JC", "KS"), (None,), False, False, [10], id="no-cut"),
 ]
 
 # NOTE: Each score is a hand count.
@@ -520,7 +530,7 @@ def test_score_cuts(hand, cuts, nibs, crib, expected):
     """Does the hand score its hand count with each cut, in the order of the cuts?"""
 
     cards = [Card(*c) for c in hand]
-    cut_cards = [Card(*c) if c else None for c in cuts]
+    cut_cards = [Card(*c) for c in cuts]
 
     scores = score_cuts(cards, cut_cards, include_nibs=nibs, five_card_flush=crib)
 
@@ -528,7 +538,7 @@ def test_score_cuts(hand, cuts, nibs, crib, expected):
 
 
 # ---
-# find_nobs and find_nibs
+# _find_nobs and _find_nibs
 
 FIND_NOBS = [
     pytest.param(("JH", "5D", "6S", "7C"), "5H", ["JH"], id="jack-of-cut-suit"),
@@ -545,7 +555,7 @@ def test_find_nobs(hand, cut, expected):
     cards = [Card(*c) for c in hand]
     cut_card = Card(*cut) if cut else None
 
-    assert find_nobs(cards, cut_card) == [Card(*c) for c in expected]
+    assert _find_nobs(cards, cut_card) == [Card(*c) for c in expected]
 
 
 FIND_NIBS = [
@@ -561,7 +571,7 @@ def test_find_nibs(cut, expected):
 
     cut_card = Card(*cut) if cut else None
 
-    assert find_nibs(cut_card) == [Card(*c) for c in expected]
+    assert _find_nibs(cut_card) == [Card(*c) for c in expected]
 
 
 # ---

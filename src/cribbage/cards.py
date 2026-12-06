@@ -4,11 +4,11 @@ The rules: <https://en.wikipedia.org/wiki/Rules_of_cribbage>
 """
 
 from dataclasses import dataclass
+from enum import StrEnum
 from functools import cache
-from typing import TYPE_CHECKING, Literal, ReadOnly, TypedDict
+from typing import TYPE_CHECKING, Literal, ReadOnly, TypedDict, assert_never
 
 from itertools import (
-    chain,
     combinations,
     groupby,
     product,
@@ -26,9 +26,12 @@ if TYPE_CHECKING:
 # allowed values.
 type Rank = Literal["A", "2", "3", "4", "5", "6", "7", "8", "9", "T", "J", "Q", "K"]
 type Suit = Literal["D", "H", "C", "S"]
-type Style = Literal["letters", "symbols", "cards"]
 
 type Cards = list[Card]
+type CardCombinations = list[tuple[Card, ...]]
+type CardPairs = list[tuple[Card, Card]]
+type Runs = list[Cards]
+type Scores = list[int]
 
 
 # ---
@@ -50,34 +53,16 @@ RANKS: tuple[Rank, ...] = (
     "K",
 )
 
-SUITS: tuple[Suit, ...] = ("D", "H", "C", "S")
+SUITS: tuple[Suit, ...] = ("H", "D", "S", "C")
 
-# The sort values of the ranks and suits, for sorting cards
-RANK_SORT: dict[Rank, int] = {
-    "A": 1,
-    "2": 2,
-    "3": 3,
-    "4": 4,
-    "5": 5,
-    "6": 6,
-    "7": 7,
-    "8": 8,
-    "9": 9,
-    "T": 10,
-    "J": 11,
-    "Q": 12,
-    "K": 13,
-}
+RANK_SORT: dict[Rank, int] = {rank: i for i, rank in enumerate(RANKS)}
 
-SUIT_SORT: dict[Suit, int] = {
-    "H": 0,
-    "D": 100,
-    "S": 200,
-    "C": 300,
-}
+SUIT_SORT: dict[Suit, int] = {suit: i for i, suit in enumerate(SUITS)}
 
-# The code of each rank in a rank_key is 5 to the power of its place in RANKS. A hand
-# holds at most 4 cards of one rank, so each base-5 digit of a key counts one rank.
+# Each rank's part of a cache key, a unique value that identifies the ranks of a hand
+# for _score_ranks. The ranks of a hand add up to the cache key, in any order and any
+# suits. The parts are powers of 5. A hand holds at most 4 cards of one rank, so no two
+# sets of ranks give the same cache key.
 RANK_CODE: dict[Rank, int] = {rank: 5**i for i, rank in enumerate(RANKS)}
 
 SUIT_SYMBOLS: dict[Suit, str] = {
@@ -151,11 +136,20 @@ CARD_SYMBOLS: dict[tuple[Rank, Suit], str] = {
 # Classes
 
 
+class Style(StrEnum):
+    """The text of a card: letters, as 2H, symbols, as 2♥, or cards, as 🂲."""
+
+    LETTERS = "letters"
+    SYMBOLS = "symbols"
+    CARDS = "cards"
+
+
 @dataclass(frozen=True)
 class Card:
     """A playing card, as a rank and a suit.
 
-    Card.parse("6D") reads a card from its text, in either case.
+    Card("5", "H") is the five of hearts. Card.parse("5h") reads the same card from its
+    text. Cards sort by rank, and then in the order of SUITS, as AH AD AS AC 2H.
 
     Args:
         rank: The rank, one of RANKS.
@@ -171,24 +165,23 @@ class Card:
         A Literal type is not checked at run time, so this checks the values.
 
         Raises:
-            ValueError: If the rank is not in RANKS, or the suit is not in SUITS.
+            ValueError: If the rank or the suit is not valid.
         """
 
         if self.rank not in RANKS:
-            raise ValueError(f"INVALID Rank ({self.rank})! Must be one of: {RANKS}!")
+            raise ValueError(f"{self.rank} is not a rank in RANKS.")
 
         if self.suit not in SUITS:
-            raise ValueError(f"INVALID Suit ({self.suit})! Must be one of: {SUITS}!")
+            raise ValueError(f"{self.suit} is not a suit in SUITS.")
 
     @classmethod
     def parse(cls, text: str) -> Card:
-        """Read a card from its text, a rank and a suit in either case, as 5H or 5h.
+        """Read a card from its text.
+
+        The text is a rank and a suit (5H or 5h).
 
         Raises:
-            ValueError: If any of these holds:
-                - the text is not two letters
-                - the rank is not in RANKS
-                - the suit is not in SUITS
+            ValueError: If the text is not a card.
         """
 
         if len(text) != 2:
@@ -206,70 +199,111 @@ class Card:
         return cls(rank, suit)
 
     def display(self, style: Style) -> str:
-        """Form the text of the card in a style (style).
+        """Form the text of the card in a style.
 
         The style decides the text:
 
-        - letters, as 2H
-        - symbols, as 2♥
-        - cards, as one playing card symbol, as 🂲
+        - Style.LETTERS, as 2H
+        - Style.SYMBOLS, as 2♥
+        - Style.CARDS, as the playing card symbol 🂲
         """
 
         match style:
-            case "letters":
+            case Style.LETTERS:
                 return self.rank + self.suit
 
-            case "symbols":
+            case Style.SYMBOLS:
                 return self.rank + SUIT_SYMBOLS[self.suit]
 
-            case "cards":
+            case Style.CARDS:
                 return CARD_SYMBOLS[self.rank, self.suit]
 
-    def face_value(self) -> int:
-        """Return the value of the card in a fifteen.
+            case _:
+                assert_never(style)
 
-        A is 1. T, J, Q and K are 10. Each other rank is its number.
+    def __str__(self) -> str:
+        """Form the text of the card, as 2H."""
+
+        return self.display(Style.LETTERS)
+
+    def face_value(self) -> int:
+        """Return the face value of the card.
+
+        The rank decides the value:
+
+        - A gives 1
+        - 2 to 9 give their number
+        - T, J, Q and K give 10
         """
 
         if self.rank == "A":
             return 1
 
-        elif self.rank in ("T", "J", "Q", "K"):
+        if self.rank in ("T", "J", "Q", "K"):
             return 10
 
-        else:
-            return int(self.rank)
+        return int(self.rank)
 
     def __lt__(self, other: Card) -> bool:
         """Is the card before other, by rank and then by suit?"""
 
-        return (RANK_SORT[self.rank], SUIT_SORT[self.suit]) < (
-            RANK_SORT[other.rank],
-            SUIT_SORT[other.suit],
-        )
+        left = (RANK_SORT[self.rank], SUIT_SORT[self.suit])
+        right = (RANK_SORT[other.rank], SUIT_SORT[other.suit])
 
-    def __str__(self) -> str:
-        """Form the text of the card, as 2H."""
-
-        return self.rank + self.suit
+        return left < right
 
 
 class Combinations(TypedDict, closed=True):
-    """The combinations of cards that score in a hand, by category.
+    """The scoring combinations of a hand divided into the cribbage categories.
+
+    A companion return type for _find_combinations. For the hand 5H 5D JC 6S with the
+    cut 4C, one instance holds:
+
+    - fifteen: 5H JC, 5D JC, 5H 6S 4C and 5D 6S 4C
+    - pair: 5H 5D
+    - run: 4C 5H 6S and 4C 5D 6S
+    - nobs: JC
+
+    Args:
+        fifteen: Each combination of cards that adds to 15.
+        pair: Each pair of cards of one rank.
+        run: Each run of three or more cards.
+        nobs: The jack in the hand of the suit of the cut, if the hand holds it.
 
     Note:
         A TypedDict, not a dataclass, for speed. A dataclass took 2.1 times as long to
         build. Build each instance as a dict literal.
     """
 
-    fifteen: ReadOnly[list[tuple[Card, ...]]]
-    pair: ReadOnly[list[tuple[Card, Card]]]
-    run: ReadOnly[list[Cards]]
+    fifteen: ReadOnly[CardCombinations]
+    pair: ReadOnly[CardPairs]
+    run: ReadOnly[Runs]
     nobs: ReadOnly[Cards]
 
 
 class Points(TypedDict, closed=True):
-    """The points of a hand in each category.
+    """The points of a hand divided into the cribbage categories.
+
+    A companion return type for score_breakdown. For the hand 5H 5D JC 6S with the cut
+    4C, one instance holds:
+
+    - fifteen: 8, for four fifteens
+    - pair: 2, for one pair
+    - run: 6, for two runs of 3
+    - flush: 0
+    - nobs: 1, for JC
+    - nibs: 0
+
+    total adds them to 17, the score of the hand.
+
+    Args:
+        fifteen: 2 for each fifteen.
+        pair: 2 for each pair.
+        run: 1 for each card of each run.
+        flush: 4 for a hand of one suit, 5 with a cut of that suit too. A crib scores
+            only the 5.
+        nobs: 1 for a jack in the hand of the suit of the cut.
+        nibs: 2 for a cut that is a jack, for the dealer only.
 
     Note:
         A TypedDict, not a dataclass, for speed. A dataclass took 2.1 times as long to
@@ -288,14 +322,11 @@ class Points(TypedDict, closed=True):
 # Functions
 
 
-def make_deck() -> Cards:
-    """Build the 52 cards of a deck, by rank and then by suit."""
-
-    return [Card(*p) for p in product(RANKS, SUITS)]
-
-
 def display_hand(hand: Iterable[Card], style: Style) -> str:
-    """Form the text of the cards of a hand (hand) in a style (style), joined by ", "."""
+    """Form the text of a hand in a style.
+
+    For Style.LETTERS, the hand 2H 3C 4S gives "2H, 3C, 4S".
+    """
 
     return ", ".join(card.display(style) for card in hand)
 
@@ -304,7 +335,9 @@ def hand_combinations(
     hand: Sequence[Card],
     combination_length: int | None = None,
 ) -> Iterator[tuple[Card, ...]]:
-    """Form each combination of the cards in a hand (hand).
+    """Form each combination of the cards in a hand.
+
+    For 5H 5D JC, the combinations of 2 cards are 5H 5D, 5H JC and 5D JC.
 
     Args:
         hand: The cards to combine.
@@ -315,97 +348,134 @@ def hand_combinations(
         One combination, as a tuple of cards in the order of hand.
     """
 
-    if combination_length:
-        for combo in combinations(hand, combination_length):
-            yield combo
+    lengths = [combination_length] if combination_length else range(len(hand) + 1)
 
-    else:
-        for combo in chain.from_iterable(
-            combinations(hand, r) for r in range(len(hand) + 1)
-        ):
-            yield combo
+    for length in lengths:
+        yield from combinations(hand, length)
 
 
-def find_fifteens(hand: Sequence[Card]) -> Iterator[tuple[Card, ...]]:
-    """Find each combination of cards in a hand (hand) that adds to 15.
+def _find_fifteens(hand: Sequence[Card]) -> CardCombinations:
+    """Find each combination of cards in a hand that adds to 15.
 
-    Yields:
-        One combination whose face values add to 15.
+    For 4H 5D 6S JD, the fifteens are 5D JD and 4H 5D 6S.
     """
 
-    for combo in hand_combinations(hand):
-        if sum([card.face_value() for card in combo]) == 15:
-            yield combo
+    return [
+        combo
+        for combo in hand_combinations(hand)
+        if sum(card.face_value() for card in combo) == 15
+    ]
 
 
-def find_pairs(hand: Sequence[Card]) -> Iterator[tuple[Card, Card]]:
-    """Find each pair of cards of the same rank in a hand (hand).
+def _find_pairs(hand: Sequence[Card]) -> CardPairs:
+    """Find each pair of cards of the same rank in a hand.
 
-    Three of a kind gives three pairs, and four of a kind gives six.
-
-    Yields:
-        One pair, as a tuple of two cards.
+    Three of a kind gives three pairs. Four of a kind gives six.
     """
 
-    for left, right in hand_combinations(hand, combination_length=2):
-        if left.rank == right.rank:
-            yield left, right
+    return [
+        (left, right)
+        for left, right in hand_combinations(hand, combination_length=2)
+        if left.rank == right.rank
+    ]
 
 
-def find_runs(hand: Sequence[Card]) -> list[Cards]:
-    """Find the runs of three or more cards in a hand (hand).
+def _find_runs(hand: Sequence[Card]) -> Runs:
+    """Find the runs of three or more cards in a hand.
 
-    A run is a set of cards of consecutive ranks, as 9, T, J. A run inside a longer run
-    does not count. A double run, as 2, 3, 3, 4, gives two runs.
+    A run takes one card of each rank in a stretch of 3 or more consecutive ranks. A run
+    inside a longer run does not count. A repeated rank gives more runs:
+
+    - 2C 3D 4H 5C TS gives one run, 2C 3D 4H 5C
+    - 2C 3D 3H 4C TS gives two runs, 2C 3D 4C and 2C 3H 4C
+    - 2H 2D 3H 3S 4S gives four runs
 
     Returns:
-        A list of the runs, each a list of cards sorted by rank.
+        A list of the runs, each with its cards in rank order.
     """
 
-    # Search each combination of 3 or more cards. Keep only the longest runs.
-    runs = []
+    # Group the cards by rank.
+    by_rank: dict[int, Cards] = {}
+    for card in hand:
+        by_rank.setdefault(RANK_SORT[card.rank], []).append(card)
 
-    for combo in chain.from_iterable(
-        combinations(hand, r) for r in range(3, len(hand) + 1)
-    ):
-        # Split the combo, sorted by rank, into runs of consecutive ranks. In a run, the
-        # place of each card in the sorted combo less its rank is the same, so groupby
-        # on that difference gives one group for each run.
-        for _, g in groupby(
-            enumerate(sorted(combo)),
-            lambda x: x[0] - RANK_SORT[x[1].rank],
-        ):
-            values = list(g)
+    # Find each stretch of 3 or more consecutive ranks. In a stretch, each rank less its
+    # place in the sorted ranks is the same.
+    stretches = []
+    for _, group in groupby(enumerate(sorted(by_rank)), lambda x: x[1] - x[0]):
+        ranks = [rank for _, rank in group]
+        if len(ranks) >= 3:
+            stretches.append(ranks)
 
-            # We need at least 3 cards to make a run
-            if len(values) < 3:
-                continue
-
-            cards = [c[1] for c in values]
-            candidate = set(cards)
-
-            # Is this run a subset of an existing run
-            if any(candidate.issubset(s) for s in runs):
-                continue
-
-            # Remove the runs already found that this run holds.
-            held = [candidate.issuperset(s) for s in runs]
-            if any(held):
-                runs = [r for r, h in zip(runs, held, strict=True) if not h]
-
-            # A candidate equal to a run already found is a subset of it, and was
-            # skipped above.
-            runs.append(candidate)
-
-    # Sort each run by rank, so we can see the runs
-    return [sorted(r) for r in runs]
+    # Each run takes one card of each rank in a stretch.
+    return [
+        list(run)
+        for ranks in stretches
+        for run in product(*(by_rank[rank] for rank in ranks))
+    ]
 
 
-def find_flushes(hand: Cards, cut: Card | None) -> Cards:
-    """Find the flush of a hand (hand) with a cut card (cut).
+def _rank_key(cards: Iterable[Card]) -> int:
+    """Encode the ranks of the cards as a cache key for _score_ranks.
 
-    All four cards of the hand must share a suit. Three cards of the hand and the cut do
-    not make a flush. The suits decide the flush:
+    Each rank adds its part in RANK_CODE, so each base-5 digit counts one rank. The
+    order of the cards does not change the cache key. For 5H 5D JC, the cache key is
+    2 * 5**4 + 5**10 = 9766875.
+    """
+
+    return sum(RANK_CODE[c.rank] for c in cards)
+
+
+def _fifteen_points(fifteens: CardCombinations) -> int:
+    """Count the points of the fifteens: 2 for each."""
+
+    return 2 * len(fifteens)
+
+
+def _pair_points(pairs: CardPairs) -> int:
+    """Count the points of the pairs: 2 for each."""
+
+    return 2 * len(pairs)
+
+
+def _run_points(runs: Runs) -> int:
+    """Count the points of the runs: 1 for each card of each run."""
+
+    return sum(len(run) for run in runs)
+
+
+@cache
+def _score_ranks(key: int) -> int:
+    """Score the fifteens, pairs and runs of the ranks in a cache key.
+
+    These points depend on the ranks alone, not on the suits. For the cache key of 4, 5,
+    5, 6 and J, the four fifteens give 8, the pair gives 2 and the two runs give 6, for
+    16.
+
+    Args:
+        key: The cache key of the ranks, from _rank_key.
+    """
+
+    # Stand-in cards. Each base-5 digit of the cache key counts the cards of one rank.
+    # Each copy of a rank takes another suit, so that no two cards are equal.
+    cards = [
+        Card(rank, SUITS[copy])
+        for place, rank in enumerate(RANKS)
+        for copy in range(key // 5**place % 5)
+    ]
+
+    fifteens = _find_fifteens(cards)
+    pairs = _find_pairs(cards)
+    runs = _find_runs(cards)
+
+    return _fifteen_points(fifteens) + _pair_points(pairs) + _run_points(runs)
+
+
+def _find_flush(hand: Cards, cut: Card | None) -> Cards:
+    """Find the flush of a hand with a cut card.
+
+    All four cards of the hand must share a suit. A cut of that suit adds a fifth card.
+    Three cards of the hand and the cut do not make a flush. The suits decide the flush:
 
     - 2C 3C 4C 8C with the cut QS gives 2C 3C 4C 8C
     - 2C 3C 4C 8C with the cut TC gives 2C 3C 4C 8C TC
@@ -413,25 +483,43 @@ def find_flushes(hand: Cards, cut: Card | None) -> Cards:
 
     Args:
         hand: The four cards of the hand.
-        cut: The cut card, or None.
-
-    Returns:
-        A list of the four cards of the hand, the five with the cut, or no cards.
+        cut: The cut card. None for no cut.
     """
 
-    # A flush needs every card in the hand to share one suit.
-    if len({c.suit for c in hand}) != 1:
+    suits = {card.suit for card in hand}
+
+    # Is every card of the hand of one suit?
+    if len(suits) != 1:
         return []
 
-    # The cut card makes it a flush of 5 when it matches.
-    if cut and cut.suit == hand[0].suit:
-        return hand + [cut]
+    flush = list(hand)
+    if cut and cut.suit in suits:
+        flush.append(cut)
 
-    return list(hand)
+    return flush
 
 
-def find_nobs(hand: Cards, cut: Card | None) -> Cards:
-    """Find the jack in the hand (hand) of the same suit as the cut card (cut).
+def _flush_points(hand: Cards, cut: Card | None, *, five_card_flush: bool) -> int:
+    """Count the flush points of a hand with a cut card.
+
+    Args:
+        hand: The four cards of the hand.
+        cut: The cut card, or None.
+        five_card_flush: Score a flush only when all five cards share a suit, as for a
+            crib.
+    """
+
+    flush = len(_find_flush(hand, cut))
+
+    # The crib scores a flush only when the 4 crib cards and the cut share a suit.
+    if five_card_flush and flush != 5:
+        return 0
+
+    return flush
+
+
+def _find_nobs(hand: Cards, cut: Card | None) -> Cards:
+    """Find the jack in the hand of the same suit as the cut card.
 
     Returns:
         A list of the jack, or an empty list. A cut of None gives an empty list.
@@ -443,8 +531,14 @@ def find_nobs(hand: Cards, cut: Card | None) -> Cards:
     return [c for c in hand if c.suit == cut.suit and c.rank == "J"]
 
 
-def find_nibs(cut: Card | None) -> Cards:
-    """Find a cut card (cut) that is a jack.
+def _nobs_points(hand: Cards, cut: Card | None) -> int:
+    """Count the nobs points of a hand with a cut card: 1 for a jack of its suit."""
+
+    return len(_find_nobs(hand, cut))
+
+
+def _find_nibs(cut: Card | None) -> Cards:
+    """Find a cut card that is a jack.
 
     Returns:
         A list of the cut card, or an empty list.
@@ -453,148 +547,8 @@ def find_nibs(cut: Card | None) -> Cards:
     return [cut] if cut and cut.rank == "J" else []
 
 
-def rank_key(cards: Iterable[Card]) -> int:
-    """Encode the ranks of the cards (cards) as one integer, for score_ranks.
-
-    Each rank adds its value in RANK_CODE, so each base-5 digit counts one rank. The
-    order of the cards does not change the key.
-    """
-
-    return sum(RANK_CODE[c.rank] for c in cards)
-
-
-@cache
-def score_ranks(key: int) -> int:
-    """Score the fifteens, pairs and runs of cards with the ranks in a key (key).
-
-    These points depend on the ranks alone, not on the suits.
-
-    Args:
-        key: The ranks of the cards, as rank_key encodes them.
-    """
-
-    # Read each base-5 digit of the key as the count of one rank.
-    ranks = [r for i, r in enumerate(RANKS) for _ in range(key // 5**i % 5)]
-
-    # Stand-in cards. Each copy of a rank takes a different suit, so that no two cards
-    # are equal.
-    cards = [Card(rank, SUITS[ranks[:i].count(rank)]) for i, rank in enumerate(ranks)]
-
-    fifteens = sum(1 for _ in find_fifteens(cards))
-    pairs = sum(1 for _ in find_pairs(cards))
-    runs = sum(len(r) for r in find_runs(cards))
-
-    return 2 * fifteens + 2 * pairs + runs
-
-
-def find_combinations(hand: Cards, cut: Card | None) -> Combinations:
-    """Find the combinations of cards that score in a hand (hand) with a cut (cut).
-
-    The fifteens, pairs and runs use the hand and the cut together. The nobs follow
-    find_nobs. flush_points and nibs_points score the flush and nibs, because their
-    points depend on the rules of the hand, not only on the cards.
-
-    Args:
-        hand: The four cards of the hand.
-        cut: The cut card, or None.
-    """
-
-    full_hand = hand + [cut] if cut else hand
-
-    combinations: Combinations = {
-        "fifteen": list(find_fifteens(full_hand)),
-        "pair": list(find_pairs(full_hand)),
-        "run": list(find_runs(full_hand)),
-        "nobs": find_nobs(hand, cut),
-    }
-
-    return combinations
-
-
-def score_hand(
-    hand: Cards,
-    cut: Card | None,
-    include_nibs: bool = False,
-    five_card_flush: bool = False,
-) -> int:
-    """Score a hand (hand) with a cut card (cut).
-
-    score_breakdown gives the same score by category.
-
-    Args:
-        hand: The four cards of the hand.
-        cut: The cut card, or None to score the hand alone.
-        include_nibs: Add 2 for a cut that is a jack. Only the dealer scores it.
-        five_card_flush: Score a flush only when all five cards share a suit, as for a
-            crib.
-    """
-
-    return score_cuts(
-        hand,
-        [cut],
-        include_nibs=include_nibs,
-        five_card_flush=five_card_flush,
-    )[0]
-
-
-def score_cuts(
-    hand: Cards,
-    cuts: Iterable[Card | None],
-    *,
-    include_nibs: bool,
-    five_card_flush: bool,
-) -> list[int]:
-    """Score a hand (hand) with each cut card in cuts.
-
-    Args:
-        hand: The four cards of the hand.
-        cuts: The cut cards. A cut of None scores the hand alone.
-        include_nibs: Add 2 for a cut that is a jack. Only the dealer scores it.
-        five_card_flush: Score a flush only when all five cards share a suit, as for a
-            crib.
-
-    Returns:
-        A list of the scores, one for each cut, in the order of cuts.
-    """
-
-    # Fifteens, pairs and runs depend only on the ranks, so score_ranks caches them.
-    # The key of the hand is found once, and each cut adds its own code.
-    hand_key = rank_key(hand)
-
-    scores = []
-    for cut in cuts:
-        total = score_ranks(hand_key + RANK_CODE[cut.rank] if cut else hand_key)
-        total += flush_points(hand, cut, five_card_flush=five_card_flush)
-        total += len(find_nobs(hand, cut))
-        total += nibs_points(cut, include_nibs=include_nibs)
-
-        scores.append(total)
-
-    return scores
-
-
-def flush_points(hand: Cards, cut: Card | None, *, five_card_flush: bool) -> int:
-    """Count the flush points of a hand (hand) with a cut card (cut).
-
-    Args:
-        hand: The four cards of the hand.
-        cut: The cut card, or None.
-        five_card_flush: Score a flush only when all five cards share a suit, as for a
-            crib.
-    """
-
-    flush = len(find_flushes(hand, cut))
-
-    # The crib scores a flush only when all 5 cards share a suit (4 crib cards and the
-    # cut).
-    if five_card_flush and flush != 5:
-        return 0
-
-    return flush
-
-
-def nibs_points(cut: Card | None, *, include_nibs: bool) -> int:
-    """Count the nibs points of a cut card (cut).
+def _nibs_points(cut: Card | None, *, include_nibs: bool) -> int:
+    """Count the nibs points of a cut card.
 
     A jack scores 2, for the dealer only.
 
@@ -606,7 +560,138 @@ def nibs_points(cut: Card | None, *, include_nibs: bool) -> int:
     if not include_nibs:
         return 0
 
-    return 2 * len(find_nibs(cut))
+    return 2 * len(_find_nibs(cut))
+
+
+def _rank_points(hand_key: int, cut: Card | None, *, include_nibs: bool) -> int:
+    """Count the points a cut adds by its rank: fifteens, pairs, runs and nibs.
+
+    Args:
+        hand_key: The cache key of the hand, from _rank_key.
+        cut: The cut card. None for no cut.
+        include_nibs: Add 2 for a cut that is a jack. Only the dealer scores it.
+    """
+
+    key = hand_key + RANK_CODE[cut.rank] if cut else hand_key
+
+    return _score_ranks(key) + _nibs_points(cut, include_nibs=include_nibs)
+
+
+def _suit_points(hand: Cards, cut: Card | None, *, five_card_flush: bool) -> int:
+    """Count the points a cut adds by its suit: flush and nobs.
+
+    Args:
+        hand: The four cards of the hand.
+        cut: The cut card. None for no cut.
+        five_card_flush: Score a flush only when all five cards share a suit, as for a
+            crib.
+    """
+
+    flush = _flush_points(hand, cut, five_card_flush=five_card_flush)
+
+    return flush + _nobs_points(hand, cut)
+
+
+def score_cuts(
+    hand: Cards,
+    cuts: Iterable[Card],
+    *,
+    include_nibs: bool,
+    five_card_flush: bool,
+) -> Scores:
+    """Score a hand with each cut card in cuts.
+
+    A cut adds points in two parts:
+
+    - by its rank, for fifteens, pairs, runs and nibs
+    - by its suit, for flush and nobs
+
+    So each rank and each suit of the cuts is scored once. The score with a cut is its
+    rank part plus its suit part. For the hand 5H 5D JC KS:
+
+    - 5S gives 20 for its rank and 0 for its suit, so 20
+    - 2C gives 10 for its rank and 1 for its suit, nobs for JC, so 11
+
+    Args:
+        hand: The four cards of the hand.
+        cuts: The cut cards.
+        include_nibs: Add 2 for a cut that is a jack. Only the dealer scores it.
+        five_card_flush: Score a flush only when all five cards share a suit, as for a
+            crib.
+
+    Returns:
+        A list of the scores, one for each cut, in the order of cuts.
+    """
+
+    cuts = list(cuts)
+    hand_key = _rank_key(hand)
+
+    # One cut of each rank, and one of each suit.
+    by_rank = {cut.rank: cut for cut in cuts}
+    by_suit = {cut.suit: cut for cut in cuts}
+
+    rank_points = {
+        rank: _rank_points(hand_key, cut, include_nibs=include_nibs)
+        for rank, cut in by_rank.items()
+    }
+    suit_points = {
+        suit: _suit_points(hand, cut, five_card_flush=five_card_flush)
+        for suit, cut in by_suit.items()
+    }
+
+    return [rank_points[cut.rank] + suit_points[cut.suit] for cut in cuts]
+
+
+def score_hand(
+    hand: Cards,
+    cut: Card | None,
+    *,
+    include_nibs: bool = False,
+    five_card_flush: bool = False,
+) -> int:
+    """Score a hand with a cut card.
+
+    Two hand counts:
+
+    - 4H 5D 5C 6S with the cut JD scores 16
+    - 5H 5D JC KS with no cut scores 10
+
+    score_breakdown gives the same score by category.
+
+    Args:
+        hand: The four cards of the hand.
+        cut: The cut card. None for no cut, to score the hand alone.
+        include_nibs: Add 2 for a cut that is a jack. Only the dealer scores it.
+        five_card_flush: Score a flush only when all five cards share a suit, as for a
+            crib.
+    """
+
+    ranks = _rank_points(_rank_key(hand), cut, include_nibs=include_nibs)
+    suits = _suit_points(hand, cut, five_card_flush=five_card_flush)
+
+    return ranks + suits
+
+
+def _find_combinations(hand: Cards, cut: Card | None) -> Combinations:
+    """Find the scoring combinations of a hand with a cut card.
+
+    Flush and nibs are not here. Their points depend on a rule of the hand, not only on
+    the cards.
+
+    Args:
+        hand: The four cards of the hand.
+        cut: The cut card. None for no cut.
+    """
+
+    # Fifteens, pairs and runs use the cut as a fifth card.
+    full_hand = hand + [cut] if cut else hand
+
+    return {
+        "fifteen": _find_fifteens(full_hand),
+        "pair": _find_pairs(full_hand),
+        "run": _find_runs(full_hand),
+        "nobs": _find_nobs(hand, cut),
+    }
 
 
 def score_breakdown(
@@ -616,29 +701,30 @@ def score_breakdown(
     include_nibs: bool,
     five_card_flush: bool,
 ) -> tuple[Combinations, Points]:
-    """Score a hand (hand) with a cut card (cut), by category.
+    """Score a hand with a cut card, by category.
+
+    The points add up to the score from score_hand.
 
     Args:
         hand: The four cards of the hand.
-        cut: The cut card.
-        include_nibs: Score nibs. Only the dealer scores it.
+        cut: The cut card. None for no cut.
+        include_nibs: Add 2 for a cut that is a jack. Only the dealer scores it.
         five_card_flush: Score a flush only when all five cards share a suit, as for a
             crib.
 
     Returns:
-        A tuple of the combinations, as find_combinations returns them, and the points
-        of each category. The points add up to the score of the hand.
+        The combinations that score, and the points of each category.
     """
 
-    combinations = find_combinations(hand, cut)
+    combinations = _find_combinations(hand, cut)
 
     points: Points = {
-        "fifteen": 2 * len(combinations["fifteen"]),
-        "pair": 2 * len(combinations["pair"]),
-        "run": sum(len(r) for r in combinations["run"]),
-        "flush": flush_points(hand, cut, five_card_flush=five_card_flush),
-        "nobs": len(combinations["nobs"]),
-        "nibs": nibs_points(cut, include_nibs=include_nibs),
+        "fifteen": _fifteen_points(combinations["fifteen"]),
+        "pair": _pair_points(combinations["pair"]),
+        "run": _run_points(combinations["run"]),
+        "flush": _flush_points(hand, cut, five_card_flush=five_card_flush),
+        "nobs": _nobs_points(hand, cut),
+        "nibs": _nibs_points(cut, include_nibs=include_nibs),
     }
 
     return combinations, points
@@ -650,9 +736,18 @@ def total(points: Points) -> int:
     return sum(points.values())
 
 
+def _make_deck() -> Cards:
+    """Build the 52 cards of a deck.
+
+    The cards run by rank, and then in the order of SUITS: AH AD AS AC 2H ... KS KC.
+    """
+
+    return [Card(*p) for p in product(RANKS, SUITS)]
+
+
 # ---
 # Constants - Derived
 
-# The 52 cards in the order of make_deck, built once. A tuple, so no caller can change
+# The 52 cards in the order of _make_deck, built once. A tuple, so no caller can change
 # it.
-DECK = tuple(make_deck())
+DECK = tuple(_make_deck())

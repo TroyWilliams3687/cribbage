@@ -14,13 +14,15 @@ from cribbage.cards import (
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
-    from cribbage.cards import Card, Cards
+    from cribbage.cards import Card, Cards, Scores
 
 
 # ---
 # Types
 
 type DeltaKey = Literal["delta_pone", "delta_dealer"]
+type CutScores = list[CutScore]
+type Splits = list[Split]
 
 
 # ---
@@ -68,7 +70,7 @@ class ScoredCuts(TypedDict, closed=True):
     """
 
     cuts: ReadOnly[Cards]
-    scores: ReadOnly[list[int]]
+    scores: ReadOnly[Scores]
 
 
 class Split(TypedDict, closed=True):
@@ -182,7 +184,7 @@ def cut_scores(
     hand: Cards,
     known: Cards | None = None,
     five_card_flush: bool = False,
-) -> list[CutScore]:
+) -> CutScores:
     """Score four cards (hand) with each card that can be cut.
 
     Nibs does not count, because it scores at the cut, not in the hand. For the hand
@@ -199,7 +201,7 @@ def cut_scores(
         five_card_flush: Score as a crib, where only a flush of five cards counts.
 
     Returns:
-        A list of CutScore, one for each card that can be cut.
+        One CutScore for each card that can be cut.
     """
 
     scored = _score_each_cut(hand, known, five_card_flush)
@@ -286,7 +288,7 @@ def _evaluate_discard(split: Split) -> DiscardOption:
     }
 
 
-def _discard_candidates(hand: Cards) -> list[Split]:
+def _discard_candidates(hand: Cards) -> Splits:
     """List each way to choose 4 of the 6 cards (hand) to keep.
 
     For the six cards 5H 5D JC KS 4S 9H, two of the 15 ways are:
@@ -295,7 +297,7 @@ def _discard_candidates(hand: Cards) -> list[Split]:
     - keep 5H 5D JC 4S, discard KS 9H
 
     Returns:
-        A list of Split, one for each of the 15 ways.
+        One Split for each of the 15 ways.
     """
 
     return [
