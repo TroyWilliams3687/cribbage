@@ -150,26 +150,17 @@ def expected_average(
     )
 
     # NOTE: This calls score_cuts, not cut_scores, so it forms no tuples of cut and
-    # score. crib_average calls it 1,035 times for each discard.
+    # score. expected_average_crib calls it 1,035 times for each discard.
 
     return sum(scores) / len(scores)
-
-
-def crib_average(crib: list[Card], known: list[Card]) -> float:
-    """Compute the expected average score of four cards (crib) as a crib.
-
-    Only a flush of five cards counts. The cards of known are out of the deck, so none
-    of them is a cut.
-    """
-
-    return expected_average(crib, known, five_card_flush=True)
 
 
 def expected_average_crib(hand: list[Card], discard: list[Card]) -> float:
     """Compute the expected average score of the crib that two cards (discard) start.
 
     The other two cards of the crib are each pair of cards not in hand or discard. The
-    result is the mean, over these pairs, of the expected average of each crib.
+    result is the mean, over these pairs, of the expected average of each crib. A crib
+    scores a flush only when all five cards share a suit.
 
     Args:
         hand: The four cards kept. None of them is in the crib or the cut.
@@ -179,7 +170,7 @@ def expected_average_crib(hand: list[Card], discard: list[Card]) -> float:
     deck = cut_cards(hand, discard)
 
     crib_averages = [
-        crib_average(discard + list(pair), known=hand)
+        expected_average(discard + list(pair), hand, five_card_flush=True)
         for pair in hand_combinations(deck, combination_length=2)
     ]
 
@@ -206,7 +197,7 @@ def evaluate_discards(hand: list[Card]) -> Iterator[DiscardOption]:
     workers = min(len(candidates), os.process_cpu_count() or 1)
 
     with Pool(processes=workers) as p:
-        yield from p.imap(evaluate_split, candidates)
+        yield from p.imap(evaluate_discard, candidates)
 
 
 def discard_candidates(hand: list[Card]) -> list[Split]:
@@ -224,17 +215,14 @@ def discard_candidates(hand: list[Card]) -> list[Split]:
     return splits
 
 
-def evaluate_split(split: Split) -> DiscardOption:
-    """Evaluate a split, as discard_candidates returns, with evaluate_discard.
+def evaluate_discard(split: Split) -> DiscardOption:
+    """Score the four cards kept and the two discarded to the crib, of a split (split).
 
-    Pool.imap passes one argument, so this reads the fields of the split.
+    It takes one argument, so Pool.imap can call it.
     """
 
-    return evaluate_discard(split["keep"], split["discard"])
-
-
-def evaluate_discard(keep: list[Card], discard: list[Card]) -> DiscardOption:
-    """Score the four cards kept (keep) and the two discarded to the crib (discard)."""
+    keep = split["keep"]
+    discard = split["discard"]
 
     average_hand = expected_average(keep, discard)
     average_crib = expected_average_crib(keep, discard)
