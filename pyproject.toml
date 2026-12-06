@@ -46,6 +46,9 @@ exclude_also = ["^\\s*@(click|\\w+)\\.(command|group)\\b"]
 
 [tool.ruff]
 line-length = 88
+extend-exclude = [
+    "notebooks",
+]
 
 [tool.ruff.lint]
 ignore = [
