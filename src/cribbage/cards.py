@@ -5,7 +5,6 @@ The rules: <https://en.wikipedia.org/wiki/Rules_of_cribbage>
 
 from dataclasses import dataclass
 from functools import cache
-from operator import methodcaller
 from typing import TYPE_CHECKING
 
 from itertools import (
@@ -348,7 +347,7 @@ def find_runs(hand: Sequence[Card]) -> list[list[Card]]:
         # place of each card in the sorted combo less its rank is the same, so groupby
         # on that difference gives one group for each run.
         for k, g in groupby(
-            enumerate(sorted(combo, key=methodcaller("sort_value", "rank"))),
+            enumerate(sorted(combo)),
             lambda x: x[0] - x[1].sort_value(component="rank"),
         ):
             values = list(g)
@@ -374,7 +373,7 @@ def find_runs(hand: Sequence[Card]) -> list[list[Card]]:
             runs.append(candidate)
 
     # Sort each run by rank, so we can see the runs
-    return [sorted(r, key=methodcaller("sort_value", "rank")) for r in runs]
+    return [sorted(r) for r in runs]
 
 
 def find_flushes(hand: list[Card], cut: Card | None) -> list[Card]:
@@ -394,8 +393,6 @@ def find_flushes(hand: list[Card], cut: Card | None) -> list[Card]:
     Returns:
         A list of the four cards of the hand, the five with the cut, or no cards.
     """
-
-    assert len(hand) == 4
 
     # A flush needs every card in the hand to share one suit.
     if len({c.suit for c in hand}) != 1:
@@ -468,16 +465,17 @@ def score_ranks(key: int) -> int:
 def find_combinations(hand: list[Card], cut: Card | None) -> dict[str, list]:
     """Find the combinations of cards that score in a hand (hand) with a cut (cut).
 
-    The fifteens, pairs and runs use the hand and the cut together. The flush, nobs and
-    nibs follow find_flushes, find_nobs and find_nibs.
+    The fifteens, pairs and runs use the hand and the cut together. The nobs follow
+    find_nobs. flush_points and nibs_points score the flush and nibs, because their
+    points depend on the rules of the hand, not only on the cards.
 
     Args:
         hand: The four cards of the hand.
         cut: The cut card, or None.
 
     Returns:
-        A dict with the keys fifteen, pair, run, flush, nobs and nibs. Each holds the
-        combinations of cards that score in that category.
+        A dict with the keys fifteen, pair, run and nobs. Each holds the combinations of
+        cards that score in that category.
     """
 
     full_hand = hand + [cut] if cut else hand
@@ -486,17 +484,12 @@ def find_combinations(hand: list[Card], cut: Card | None) -> dict[str, list]:
         "fifteen": list(find_fifteens(full_hand)),
         "pair": list(find_pairs(full_hand)),
         "run": list(find_runs(full_hand)),
-        "flush": find_flushes(hand, cut),
         "nobs": find_nobs(hand, cut),
-        "nibs": find_nibs(cut),
     }
 
 
 def score(values: dict[str, list]) -> dict[str, int]:
     """Count the points of each category of combinations (values).
-
-    The result counts every category. The caller drops what does not apply, as nibs for
-    the pone, or a flush of four cards for a crib.
 
     Args:
         values: The combinations, as find_combinations returns them.
@@ -509,9 +502,7 @@ def score(values: dict[str, list]) -> dict[str, int]:
         "fifteen": len(values["fifteen"]) * 2,
         "pair": len(values["pair"]) * 2,
         "run": sum([len(r) for r in values["run"]]),
-        "flush": len(values["flush"]),
         "nobs": len(values["nobs"]),
-        "nibs": len(values["nibs"]) * 2,
     }
 
 
@@ -631,8 +622,8 @@ def score_breakdown(
 
     Returns:
         A tuple of the combinations, as find_combinations returns them, and the points
-        of each category, keyed as find_combinations. The points add up to the score
-        of the hand.
+        of each category. The points have the keys of find_combinations, and flush and
+        nibs. They add up to the score of the hand.
     """
 
     combinations = find_combinations(hand, cut)

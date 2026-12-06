@@ -29,8 +29,7 @@ if TYPE_CHECKING:
 
 @click.group()
 @click.version_option()
-@click.pass_context
-def main(ctx: click.Context) -> None:
+def main() -> None:
     """Score cribbage hands, and find the expected averages of hands and discards.
 
     Give each card as its rank and its suit, as 5H for the five of hearts. The ranks are
@@ -43,8 +42,7 @@ def main(ctx: click.Context) -> None:
     $ cribbage discard 3H 4D 5D 5S JS 2C
     """
 
-    # Give the subcommands a shared dict in ctx.obj.
-    ctx.ensure_object(dict)
+    pass
 
 
 @main.command("score")
@@ -85,7 +83,37 @@ def score(
     """Score a hand of four cards (HAND) with a cut card (CUT).
 
     The command shows the points of each category, the total, and the cards of each
-    fifteen, pair and run. With no option, the hand scores as the pone's hand.
+    fifteen, pair and run. With no option, the hand scores as the pone's hand. This is
+    the output of `cribbage score --basic 4H 5D 5C 6S JD`.
+
+    \b
+    Hand = 4H, 5D, 5C, 6S
+    Cut  = JD
+    ------------------
+    4 Fifteens for 8
+    1 Pairs for    2
+    2 Runs for     6
+    Flush for      0
+    Nobs for       0
+    Nibs for       0
+    ------------------
+    Total:         16
+
+    \b
+    Fifteens:
+    1 - 5D, JD
+    2 - 5C, JD
+    3 - 4H, 5D, 6S
+    4 - 4H, 5C, 6S
+
+    \b
+    Pairs:
+    1, 5D, 5C
+
+    \b
+    Runs:
+    1 - 4H, 5D, 6S
+    2 - 4H, 5C, 6S
 
     \b
     Examples:
@@ -146,7 +174,13 @@ def average(
     average is the mean score of the hand over all these cuts, with no nibs.
 
     DISCARD is any number of cards known to be out of the deck, as the two cards that
-    go to the crib.
+    go to the crib. This is the output of `cribbage average 3H 4D 5D 5S JS 2C`.
+
+    \b
+    Hand    = 3♥, 4♦, 5♦, 5♠
+    Discard = J♠, 2♣
+    Hand Value       = 8
+    Expected Average = 12.478
 
     \b
     Examples:

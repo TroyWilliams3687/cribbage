@@ -45,8 +45,6 @@ def expected_average(
             cards and the score. None for no text.
     """
 
-    assert len(hand) == 4
-
     # The deck without the cards of the hand and the discard
     excluded = set(hand) | set(discard or [])
     deck = [c for c in DECK if c not in excluded]
@@ -67,14 +65,11 @@ def expected_average(
     return total / len(deck)
 
 
-def _calc_crib_average(pair, discard=None, base_cards=None):
+def _calc_crib_average(pair, discard, base_cards):
     """Compute the expected average score of a crib of base_cards and pair.
 
     The cards of discard are out of the deck, so none of them is a cut.
     """
-
-    assert len(base_cards) == 2
-    assert len(pair) == 2
 
     crib = base_cards + list(pair)
     hand_average = expected_average(crib, discard, five_card_flush=True)
@@ -92,9 +87,6 @@ def expected_average_crib(hand: list[Card], discard: list[Card]) -> float:
         hand: The four cards kept. None of them is in the crib or the cut.
         discard: The two cards discarded to the crib.
     """
-
-    assert len(hand) == 4
-    assert len(discard) == 2
 
     excluded = set(hand) | set(discard)
     deck = [c for c in DECK if c not in excluded]
@@ -126,8 +118,6 @@ def discard_consider_all_combos(
         A list of the dicts that evaluate_discard returns, in the order of
         discard_candidates.
     """
-
-    assert len(hand) == 6
 
     candidates = discard_candidates(hand)
 
