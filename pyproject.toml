@@ -48,7 +48,7 @@ exclude_also = ["^\\s*@(click|\\w+)\\.(command|group)\\b"]
 line-length = 88
 
 [tool.ruff.lint]
-# ruff's default rules, less two that conflict with the conventions.
-# I - the imports are ordered by hand.
-# PIE790 - the conventions end a body of only a docstring with `pass`.
-ignore = ["I", "PIE790"]
+ignore = [
+    "I",      # isort sorts the imports. The conventions order them by hand, in blocks.
+    "PIE790", # Flags `pass` after a docstring. The conventions require that `pass`.
+]
