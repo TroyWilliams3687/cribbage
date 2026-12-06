@@ -22,8 +22,36 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "mutmut>=3.9.0",
     "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "pytest-xdist>=3.8.0",
 ]
+
+[tool.pytest]
+addopts = ["-n", "auto"]
+norecursedirs = [".*", "*.egg", "build", "dist", "venv", "mutants"]
+
+[tool.mutmut]
+source_paths = ["src/cribbage"]
+only_mutate = ["src/cribbage/analytics.py", "src/cribbage/cards.py"]
+mutate_only_covered_lines = true
+pytest_add_cli_args_test_selection = ["-n", "0", "tests/"]
+
+[tool.coverage.run]
+branch = true
+
+[tool.coverage.report]
+exclude_also = ["^\\s*@(click|\\w+)\\.(command|group)\\b"]
 
 [tool.ruff]
 line-length = 88
+extend-exclude = [
+    "notebooks",
+]
+
+[tool.ruff.lint]
+ignore = [
+    "I",      # isort sorts the imports. The conventions order them by hand, in blocks.
+    "PIE790", # Flags `pass` after a docstring. The conventions require that `pass`.
+]

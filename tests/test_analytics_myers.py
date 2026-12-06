@@ -1,37 +1,9 @@
-"""Check the expected hand averages against the published values of Myers (2021).
-
-How the book computes its values:
-
-- The average hand is exact. It is the total score of the four cards kept, over the 46
-  possible cut cards, divided by 46.
-- The average crib is not computed. It is the mean of three published crib tables, by
-  Craig Hessel, DeLynn Colvert and George Rasmussen, built from the discards of
-  champion players.
-- The expected average is the average hand plus the average crib for the dealer, and
-  the average hand minus the average crib for the pone.
-- The book ignores suits, so no hand in it can score a flush.
-
-The code takes the two opponent cards in the crib as random cards from the rest of the
-deck. Its crib averages, and with them the expected averages and the best discards,
-differ from the book for that reason, not because of a bug. Only the average hand is
-the same calculation in the book and in the code.
-
-Two tests follow from that:
-
-- The introduction prints the average hand of each keep for two hands. These values
-  are checked against the code directly, within 0.005.
-- The introduction prints the three crib tables for eight tosses. A table row with one
-  of these tosses is predicted from the code's average hand, plus the mean of the three
-  crib values for the dealer, or minus it for the pone. The prediction is checked
-  against the expected average in the book, within 0.01. The table values and the book
-  value each carry a rounding error of up to 0.005.
-
-Each case gives the four cards kept with suits chosen so that no flush can form. The
-book gives each value to two decimals.
+"""Check the average hands of the code against the published values of Myers (2021).
 
 Reference:
-    Myers, A. (2021). Cribbage discards (3rd ed.). Blurb.
-    ISBN 978-1-389-64589-1
+    Myers, A. (2021).
+    Cribbage discards (3rd ed.).
+    Blurb. ISBN 978-1-389-64589-1
 """
 
 import pytest
@@ -43,12 +15,6 @@ from statistics import mean
 
 # ---
 # Constants
-
-# NOTE: Hand 01190 (A-A-4-5-Q-Q) is the worked example in the introduction, with all
-# eight unique keeps. Hand 00097 (A-A-A-2-3-9) is the example of a low relative
-# difference, with the two best keeps. Each row gives the hand number, the six cards of
-# the book, the four cards kept, the two tossed, the ranks of the toss and the average
-# hand of the book.
 
 # fmt: off
 MYERS_AVERAGE_HANDS = [
@@ -65,8 +31,12 @@ MYERS_AVERAGE_HANDS = [
 ]
 # fmt: on
 
-# NOTE: The crib tables of the introduction, for hand 01190, keyed by the ranks of the
-# toss. Each entry holds the average crib of Hessel, Colvert and Rasmussen, in order.
+# NOTE: Hand 01190 (A-A-4-5-Q-Q) is the worked example in the introduction, with all
+# eight unique keeps. Hand 00097 (A-A-A-2-3-9) is the example of a low relative
+# difference, with the two best keeps. Each row gives the hand number, the six cards of
+# the book, the four cards kept, the two tossed, the ranks of the toss and the average
+# hand of the book. The suits of the cards kept are chosen so that no flush can form,
+# because the book ignores suits.
 
 MYERS_CRIB_DEALER = {
     "A-A": (5.26, 5.40, 5.51),
@@ -90,10 +60,8 @@ MYERS_CRIB_PONE = {
     "Q-Q": (5.89, 5.80, 5.36),
 }
 
-# NOTE: Rows of the book's tables that toss one of the eight tosses above. Each row
-# gives the hand number, the role, the six cards of the book, the four cards kept, the
-# two tossed, the ranks of the toss and the expected average of the book. Rows that
-# keep a jack are left out. The book ignores suits, so it cannot say how it scores nobs.
+# NOTE: The crib tables of the introduction, for hand 01190, keyed by the ranks of the
+# toss. Each entry holds the average crib of Hessel, Colvert and Rasmussen, in order.
 
 # fmt: off
 MYERS_EXPECTED_AVERAGES = [
@@ -133,6 +101,11 @@ MYERS_EXPECTED_AVERAGES = [
 ]
 # fmt: on
 
+# NOTE: Rows of the book's tables that toss one of the eight tosses above. Each row
+# gives the hand number, the role, the six cards of the book, the four cards kept, the
+# two tossed, the ranks of the toss and the expected average of the book. Rows that
+# keep a jack are left out. The book ignores suits, so it cannot say how it scores nobs.
+
 
 # ---
 # Functions
@@ -145,6 +118,10 @@ MYERS_EXPECTED_AVERAGES = [
 )
 def test_expected_average_myers(number, six, keep, toss, ranks, book):
     """Does the expected average of each hand match the book, to two decimals?
+
+    The book computes the average hand exactly, as the code does. It is the total score
+    of the four cards kept, over the 46 possible cut cards, divided by 46. The book
+    gives each value to two decimals, so the test allows 0.005.
 
     The hand number, the six cards and the ranks of the toss name the row of the book.
     The test does not use them.
@@ -163,6 +140,17 @@ def test_expected_average_myers(number, six, keep, toss, ranks, book):
 )
 def test_expected_average_myers_table(number, role, six, keep, toss, ranks, book):
     """Does the code's average hand, with the book's crib, give the book's value?
+
+    The book does not compute its average crib. It takes the mean of three published
+    crib tables, by Craig Hessel, DeLynn Colvert and George Rasmussen, built from the
+    discards of champion players. The code takes the two opponent cards in the crib as
+    random cards from the rest of the deck, so its crib averages differ from the book,
+    by design and not by a bug.
+
+    So the test predicts the book's expected average from the code's average hand, plus
+    the mean of the three crib values for the dealer, or minus it for the pone. The
+    table values and the book value each carry a rounding error of up to 0.005, so the
+    test allows 0.01.
 
     The hand number and the six cards name the row of the book. The test does not use
     them.
