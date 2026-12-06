@@ -10,8 +10,8 @@ from typing import TYPE_CHECKING
 from itertools import (
     chain,
     combinations,
-    product,
     groupby,
+    product,
 )
 
 if TYPE_CHECKING:

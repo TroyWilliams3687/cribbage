@@ -5,7 +5,7 @@ import pytest
 from cribbage.cards import Card
 
 from cribbage.analytics import (
-    _calc_crib_average,
+    crib_average,
     discard_candidates,
     evaluate_discard,
     expected_average,
@@ -82,7 +82,7 @@ def test_expected_average_crib_bug_report(hand, discard, expected):
     assert expected_average_crib(cards, thrown) == pytest.approx(expected, abs=5e-5)
 
 
-def test_calc_crib_average_flush_rule():
+def test_crib_average_flush_rule():
     """Does a crib average score a flush only when all five cards share a suit?
 
     The crib 2C 4C 8C QC, with 3H 5D 7S 9H known, leaves 44 cuts, 9 of them clubs. The
@@ -91,12 +91,11 @@ def test_calc_crib_average_flush_rule():
     exactly 35 * 4 / 44 more.
     """
 
-    base = [Card(*c) for c in ("2C", "4C")]
-    pair = [Card(*c) for c in ("8C", "QC")]
+    crib = [Card(*c) for c in ("2C", "4C", "8C", "QC")]
     known = [Card(*c) for c in ("3H", "5D", "7S", "9H")]
 
-    crib_rule = _calc_crib_average(pair, discard=known, base_cards=base)
-    hand_rule = expected_average(base + pair, known, five_card_flush=False)
+    crib_rule = crib_average(crib, known)
+    hand_rule = expected_average(crib, known, five_card_flush=False)
 
     assert hand_rule - crib_rule == pytest.approx(35 * 4 / 44)
 

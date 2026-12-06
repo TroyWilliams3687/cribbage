@@ -8,15 +8,15 @@ from operator import itemgetter
 from typing import TYPE_CHECKING
 
 from .analytics import (
-    expected_average,
     discard_consider_all_combos,
+    expected_average,
 )
 
 from .cards import (
-    score_hand,
-    score_breakdown,
     Card,
     display_hand,
+    score_breakdown,
+    score_hand,
 )
 
 if TYPE_CHECKING:
@@ -361,7 +361,7 @@ def format_breakdown(
         basic: Show the suits as letters, not symbols.
     """
 
-    def show(cards):
+    def show(cards: Iterable[Card]) -> str:
         return display_hand(cards, cool=(not basic), as_string=True)
 
     lines = [

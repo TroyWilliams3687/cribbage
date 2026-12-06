@@ -6,11 +6,11 @@ from multiprocessing import Pool
 from typing import TYPE_CHECKING
 
 from cribbage.cards import (
-    hand_combinations,
-    score_hand,
-    score_cuts,
     DECK,
     display_hand,
+    hand_combinations,
+    score_cuts,
+    score_hand,
 )
 
 if TYPE_CHECKING:
@@ -25,28 +25,27 @@ if TYPE_CHECKING:
 
 def expected_average(
     hand: list[Card],
-    discard: list[Card] | None = None,
+    known: list[Card] | None = None,
     five_card_flush: bool = False,
     *,
     callback: Callable[[str], None] | None = None,
 ) -> float:
     """Compute the expected average score of four cards (hand) over all cuts.
 
-    Each card of the deck that is not in hand or discard is a possible cut. The average
-    is the total score over these cuts, divided by the number of cuts. Nibs does not
-    count.
+    Each card of the deck that is not in hand or known is a possible cut. The average is
+    the total score over these cuts, divided by the number of cuts. Nibs does not count.
 
     Args:
         hand: The four cards to score.
-        discard: The cards known to be out of the deck, other than hand. None for no
+        known: The cards known to be out of the deck, other than hand. None for no
             cards.
         five_card_flush: Score as a crib, where only a flush of five cards counts.
         callback: A function that receives one line of text for each cut, with the
             cards and the score. None for no text.
     """
 
-    # The deck without the cards of the hand and the discard
-    excluded = set(hand) | set(discard or [])
+    # The deck without the cards of the hand and the known cards
+    excluded = set(hand) | set(known or [])
     deck = [c for c in DECK if c not in excluded]
 
     scores = score_cuts(
@@ -65,16 +64,14 @@ def expected_average(
     return total / len(deck)
 
 
-def _calc_crib_average(pair, discard, base_cards):
-    """Compute the expected average score of a crib of base_cards and pair.
+def crib_average(crib: list[Card], known: list[Card]) -> float:
+    """Compute the expected average score of four cards (crib) as a crib.
 
-    The cards of discard are out of the deck, so none of them is a cut.
+    Only a flush of five cards counts. The cards of known are out of the deck, so none
+    of them is a cut.
     """
 
-    crib = base_cards + list(pair)
-    hand_average = expected_average(crib, discard, five_card_flush=True)
-
-    return hand_average
+    return expected_average(crib, known, five_card_flush=True)
 
 
 def expected_average_crib(hand: list[Card], discard: list[Card]) -> float:
@@ -92,12 +89,9 @@ def expected_average_crib(hand: list[Card], discard: list[Card]) -> float:
     deck = [c for c in DECK if c not in excluded]
 
     crib_averages = [
-        _calc_crib_average(pair, discard=hand, base_cards=discard)
+        crib_average(discard + list(pair), known=hand)
         for pair in hand_combinations(deck, combination_length=2)
     ]
-
-    # NOTE: The cards of hand go to _calc_crib_average as its discard, so none of them
-    # is a cut.
 
     return sum(crib_averages) / len(crib_averages)
 
