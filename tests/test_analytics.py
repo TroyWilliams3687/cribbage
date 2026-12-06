@@ -181,7 +181,7 @@ def test_evaluate_discard():
 
     values = evaluate_discard(keep, discard)
 
-    assert values["hand"] == keep
+    assert values["keep"] == keep
     assert values["discard"] == discard
     assert values["value"] == 10
     assert values["expected_average"] == pytest.approx(572 / 46)

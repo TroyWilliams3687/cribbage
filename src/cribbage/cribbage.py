@@ -18,10 +18,14 @@ from .cards import (
     display_hand,
     score_breakdown,
     score_hand,
+    total,
 )
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
+
+    from .analytics import DeltaKey, DiscardOption
+    from .cards import Combinations, Points
 
 
 # ---
@@ -352,8 +356,8 @@ def find_repeats(cards: Iterable[Card]) -> list[Card]:
 def format_breakdown(
     hand: list[Card],
     cut: Card,
-    combinations: dict[str, list],
-    points: dict[str, int],
+    combinations: Combinations,
+    points: Points,
     basic: bool = False,
 ) -> list[str]:
     """Form the lines that show the score of a hand, by category and in total.
@@ -380,7 +384,7 @@ def format_breakdown(
         f"Nobs for       {points['nobs']}",
         f"Nibs for       {points['nibs']}",
         "------------------",
-        f"Total:         {sum(points.values())}",
+        f"Total:         {total(points)}",
     ]
 
     # List the cards of each fifteen, pair and run.
@@ -402,9 +406,9 @@ def format_breakdown(
 
 
 def display_discard_results(
-    results: list[dict],
+    results: list[DiscardOption],
     processing_message: str,
-    delta_key: str,
+    delta_key: DeltaKey,
 ) -> None:
     """Print a heading (processing_message), then one row for each result.
 
@@ -420,7 +424,7 @@ def display_discard_results(
         click.echo(format_discard_row(i, result, delta_key))
 
 
-def format_discard_row(i: int, result: dict, delta_key: str) -> str:
+def format_discard_row(i: int, result: DiscardOption, delta_key: DeltaKey) -> str:
     """Form the row of one discard (result), with its number (i) and delta (delta_key).
 
     Args:
@@ -429,7 +433,7 @@ def format_discard_row(i: int, result: dict, delta_key: str) -> str:
         delta_key: The key of the delta to show, delta_pone or delta_dealer.
     """
 
-    kept = display_hand(sorted(result["hand"]), cool=True, as_string=True)
+    kept = display_hand(sorted(result["keep"]), cool=True, as_string=True)
     thrown = display_hand(sorted(result["discard"]), cool=True, as_string=True)
 
     return ", ".join(
@@ -453,10 +457,10 @@ def format_cut_row(i: int, hand: list[Card], cut: Card, value: int) -> str:
     return f"{i:>2}: {cards} = {value:>2}"
 
 
-def format_progress_row(i: int, result: dict) -> str:
+def format_progress_row(i: int, result: DiscardOption) -> str:
     """Form the row of one discard (result) as it finishes, with its number (i)."""
 
-    kept = display_hand(sorted(result["hand"]), cool=True, as_string=True)
+    kept = display_hand(sorted(result["keep"]), cool=True, as_string=True)
     thrown = display_hand(sorted(result["discard"]), cool=True, as_string=True)
 
     return f"{i:>2} H = {kept} D = {thrown}"

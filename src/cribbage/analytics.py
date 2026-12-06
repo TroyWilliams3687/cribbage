@@ -3,7 +3,7 @@
 import os
 
 from multiprocessing import Pool
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal, ReadOnly, TypedDict
 
 from cribbage.cards import (
     DECK,
@@ -16,6 +16,45 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
     from cribbage.cards import Card
+
+
+# ---
+# Types
+
+# The four cards kept, and the two discarded to the crib.
+type Split = tuple[list[Card], list[Card]]
+
+# The key of the delta that a player ranks the discards by.
+type DeltaKey = Literal["delta_pone", "delta_dealer"]
+
+
+# ---
+# Classes
+
+
+class DiscardOption(TypedDict, closed=True):
+    """The scores of one way to keep four cards and discard two to the crib.
+
+    A plain dict at run time. Build it as a dict literal, not by a call of the class,
+    which is slower.
+
+    Args:
+        keep: The four cards kept.
+        discard: The two cards discarded to the crib.
+        value: The score of the cards kept, with no cut.
+        expected_average: The expected average of the cards kept (EA).
+        expected_average_crib: The expected average of the crib (CEA).
+        delta_pone: EA - CEA. The crib scores for the dealer, so the pone subtracts it.
+        delta_dealer: EA + CEA.
+    """
+
+    keep: ReadOnly[list[Card]]
+    discard: ReadOnly[list[Card]]
+    value: ReadOnly[int]
+    expected_average: ReadOnly[float]
+    expected_average_crib: ReadOnly[float]
+    delta_pone: ReadOnly[float]
+    delta_dealer: ReadOnly[float]
 
 
 # ---
@@ -122,7 +161,7 @@ def expected_average_crib(hand: list[Card], discard: list[Card]) -> float:
     return sum(crib_averages) / len(crib_averages)
 
 
-def evaluate_discards(hand: list[Card]) -> Iterator[dict]:
+def evaluate_discards(hand: list[Card]) -> Iterator[DiscardOption]:
     """Evaluate each of the 15 discards of six cards (hand) with evaluate_discard.
 
     Each discard runs in a worker process of its own.
@@ -131,7 +170,7 @@ def evaluate_discards(hand: list[Card]) -> Iterator[dict]:
         hand: The six cards dealt.
 
     Yields:
-        The dict that evaluate_discard returns, for each discard in the order of
+        The option that evaluate_discard returns, for each discard in the order of
         discard_candidates, as its worker finishes.
     """
 
@@ -145,7 +184,7 @@ def evaluate_discards(hand: list[Card]) -> Iterator[dict]:
         yield from p.imap(evaluate_split, candidates)
 
 
-def discard_candidates(hand: list[Card]) -> list[tuple[list[Card], list[Card]]]:
+def discard_candidates(hand: list[Card]) -> list[Split]:
     """Split six cards (hand) into each four to keep and the two to discard.
 
     Returns:
@@ -159,7 +198,7 @@ def discard_candidates(hand: list[Card]) -> list[tuple[list[Card], list[Card]]]:
     ]
 
 
-def evaluate_split(split: tuple[list[Card], list[Card]]) -> dict:
+def evaluate_split(split: Split) -> DiscardOption:
     """Evaluate a split, as discard_candidates returns, with evaluate_discard.
 
     Pool.imap passes one argument, so this unpacks the split.
@@ -168,25 +207,20 @@ def evaluate_split(split: tuple[list[Card], list[Card]]) -> dict:
     return evaluate_discard(*split)
 
 
-def evaluate_discard(keep: list[Card], discard: list[Card]) -> dict:
-    """Score the four cards kept (keep) and the two discarded to the crib (discard).
+def evaluate_discard(keep: list[Card], discard: list[Card]) -> DiscardOption:
+    """Score the four cards kept (keep) and the two discarded to the crib (discard)."""
 
-    Returns:
-        A dict with the keys hand (the cards kept), value, discard, expected_average,
-        expected_average_crib, delta_pone and delta_dealer.
-    """
+    average_hand = expected_average(keep, discard)
+    average_crib = expected_average_crib(keep, discard)
 
-    values = {
-        "hand": keep,
-        "value": score_hand(keep, None),
+    option: DiscardOption = {
+        "keep": keep,
         "discard": discard,
-        "expected_average": expected_average(keep, discard),
-        "expected_average_crib": expected_average_crib(keep, discard),
+        "value": score_hand(keep, None),
+        "expected_average": average_hand,
+        "expected_average_crib": average_crib,
+        "delta_pone": average_hand - average_crib,
+        "delta_dealer": average_hand + average_crib,
     }
 
-    values["delta_pone"] = values["expected_average"] - values["expected_average_crib"]
-    values["delta_dealer"] = (
-        values["expected_average"] + values["expected_average_crib"]
-    )
-
-    return values
+    return option

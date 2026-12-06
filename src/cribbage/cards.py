@@ -5,7 +5,7 @@ The rules: <https://en.wikipedia.org/wiki/Rules_of_cribbage>
 
 from dataclasses import dataclass
 from functools import cache
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, ReadOnly, TypedDict
 
 from itertools import (
     chain,
@@ -241,6 +241,34 @@ class Card:
         return self.rank + self.suit
 
 
+class Combinations(TypedDict, closed=True):
+    """The combinations of cards that score in a hand, by category.
+
+    A plain dict at run time. Build it as a dict literal, not by a call of the class,
+    which is slower.
+    """
+
+    fifteen: ReadOnly[list[tuple[Card, ...]]]
+    pair: ReadOnly[list[tuple[Card, Card]]]
+    run: ReadOnly[list[list[Card]]]
+    nobs: ReadOnly[list[Card]]
+
+
+class Points(TypedDict, closed=True):
+    """The points of a hand in each category.
+
+    A plain dict at run time. Build it as a dict literal, not by a call of the class,
+    which is slower.
+    """
+
+    fifteen: ReadOnly[int]
+    pair: ReadOnly[int]
+    run: ReadOnly[int]
+    flush: ReadOnly[int]
+    nobs: ReadOnly[int]
+    nibs: ReadOnly[int]
+
+
 # ---
 # Functions
 
@@ -467,7 +495,7 @@ def score_ranks(key: int) -> int:
     return 2 * fifteens + 2 * pairs + runs
 
 
-def find_combinations(hand: list[Card], cut: Card | None) -> dict[str, list]:
+def find_combinations(hand: list[Card], cut: Card | None) -> Combinations:
     """Find the combinations of cards that score in a hand (hand) with a cut (cut).
 
     The fifteens, pairs and runs use the hand and the cut together. The nobs follow
@@ -477,38 +505,18 @@ def find_combinations(hand: list[Card], cut: Card | None) -> dict[str, list]:
     Args:
         hand: The four cards of the hand.
         cut: The cut card, or None.
-
-    Returns:
-        A dict with the keys fifteen, pair, run and nobs. Each holds the combinations of
-        cards that score in that category.
     """
 
     full_hand = hand + [cut] if cut else hand
 
-    return {
+    combinations: Combinations = {
         "fifteen": list(find_fifteens(full_hand)),
         "pair": list(find_pairs(full_hand)),
         "run": list(find_runs(full_hand)),
         "nobs": find_nobs(hand, cut),
     }
 
-
-def score(values: dict[str, list]) -> dict[str, int]:
-    """Count the points of each category of combinations (values).
-
-    Args:
-        values: The combinations, as find_combinations returns them.
-
-    Returns:
-        The points of each category, keyed as find_combinations.
-    """
-
-    return {
-        "fifteen": len(values["fifteen"]) * 2,
-        "pair": len(values["pair"]) * 2,
-        "run": sum([len(r) for r in values["run"]]),
-        "nobs": len(values["nobs"]),
-    }
+    return combinations
 
 
 def score_hand(
@@ -615,7 +623,7 @@ def score_breakdown(
     *,
     include_nibs: bool,
     five_card_flush: bool,
-) -> tuple[dict[str, list], dict[str, int]]:
+) -> tuple[Combinations, Points]:
     """Score a hand (hand) with a cut card (cut), by category.
 
     Args:
@@ -627,17 +635,27 @@ def score_breakdown(
 
     Returns:
         A tuple of the combinations, as find_combinations returns them, and the points
-        of each category. The points have the keys of find_combinations, and flush and
-        nibs. They add up to the score of the hand.
+        of each category. The points add up to the score of the hand.
     """
 
     combinations = find_combinations(hand, cut)
 
-    points = score(combinations)
-    points["flush"] = flush_points(hand, cut, five_card_flush=five_card_flush)
-    points["nibs"] = nibs_points(cut, include_nibs=include_nibs)
+    points: Points = {
+        "fifteen": 2 * len(combinations["fifteen"]),
+        "pair": 2 * len(combinations["pair"]),
+        "run": sum(len(r) for r in combinations["run"]),
+        "flush": flush_points(hand, cut, five_card_flush=five_card_flush),
+        "nobs": len(combinations["nobs"]),
+        "nibs": nibs_points(cut, include_nibs=include_nibs),
+    }
 
     return combinations, points
+
+
+def total(points: Points) -> int:
+    """Add the points of all six categories (points)."""
+
+    return sum(points.values())
 
 
 # ---

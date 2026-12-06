@@ -17,11 +17,11 @@ from cribbage.cards import (
     hand_combinations,
     make_deck,
     rank_key,
-    score,
     score_breakdown,
     score_cuts,
     score_hand,
     score_ranks,
+    total,
 )
 
 
@@ -460,33 +460,6 @@ def test_find_combinations(hand, cut, expected):
     assert shown == expected
 
 
-SCORES = [
-    pytest.param(("4C", "5C", "6D", "5S"), "QS", (8, 2, 6, 0), id="4-5-5-6-Q"),
-    pytest.param(("3C", "2S", "6D", "8H"), "3S", (0, 2, 0, 0), id="3-2-6-8-3"),
-    pytest.param(("3C", "2S", "TD", "8H"), "6S", (2, 0, 0, 0), id="3-2-T-8-6"),
-    pytest.param(("3C", "2S", "AS", "7H"), "9S", (2, 0, 3, 0), id="3-2-A-7-9"),
-    pytest.param(("3C", "TC", "JS", "8C"), "6S", (0, 0, 0, 1), id="nobs"),
-]
-
-# NOTE: Each row is a hand count of the points, keyed fifteen, pair, run and nobs:
-# - 4-5-5-6-Q scores four fifteens (8), a pair (2) and a double run of three (6)
-# - 3-2-6-8-3 scores a pair of threes (2)
-# - 3-2-T-8-6 scores one fifteen, T + 3 + 2 (2)
-# - 3-2-A-7-9 scores one fifteen, 9 + 3 + 2 + A (2), and the run A-2-3 (3)
-# - nobs scores the jack of spades with a cut of spades (1)
-
-
-@pytest.mark.parametrize("hand, cut, expected", SCORES)
-def test_score(hand, cut, expected):
-    """Do the points of each category match the hand count?"""
-
-    cards = [Card(*c) for c in hand]
-
-    points = score(find_combinations(cards, Card(*cut)))
-
-    assert tuple(points[k] for k in ("fifteen", "pair", "run", "nobs")) == expected
-
-
 # ---
 # score_ranks
 
@@ -654,6 +627,22 @@ SCORE_BREAKDOWNS = [
         (0, 0, 0, 0, 0, 0),
         id="dealer-no-nibs",
     ),
+    # Four fifteens (8), a pair (2) and a double run of three (6).
+    pytest.param(
+        ("4C", "5C", "6D", "5S"), "QS", False, False, (8, 2, 6, 0, 0, 0), id="4-5-5-6-Q"
+    ),
+    # A pair of threes.
+    pytest.param(
+        ("3C", "2S", "6D", "8H"), "3S", False, False, (0, 2, 0, 0, 0, 0), id="3-2-6-8-3"
+    ),
+    # One fifteen, T + 3 + 2.
+    pytest.param(
+        ("3C", "2S", "TD", "8H"), "6S", False, False, (2, 0, 0, 0, 0, 0), id="3-2-T-8-6"
+    ),
+    # One fifteen, 9 + 3 + 2 + A (2), and the run A-2-3 (3).
+    pytest.param(
+        ("3C", "2S", "AS", "7H"), "9S", False, False, (2, 0, 3, 0, 0, 0), id="3-2-A-7-9"
+    ),
 ]
 
 # NOTE: Each row of points is a hand count, keyed fifteen, pair, run, flush, nobs, nibs.
@@ -672,7 +661,7 @@ def test_score_breakdown(hand, cut, nibs, crib, expected):
 
     keys = ("fifteen", "pair", "run", "flush", "nobs", "nibs")
     assert tuple(points[k] for k in keys) == expected
-    assert sum(points.values()) == score_hand(
+    assert total(points) == score_hand(
         cards,
         cut_card,
         include_nibs=nibs,

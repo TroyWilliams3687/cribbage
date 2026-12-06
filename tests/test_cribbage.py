@@ -146,7 +146,7 @@ def test_format_discard_row():
     """Does a row sort the cards kept and thrown, and show the chosen delta?"""
 
     result = {
-        "hand": [Card(*c) for c in ("5S", "3H", "5D", "4D")],
+        "keep": [Card(*c) for c in ("5S", "3H", "5D", "4D")],
         "value": 8,
         "discard": [Card(*c) for c in ("JS", "2C")],
         "expected_average": 12.478,
@@ -187,7 +187,7 @@ def test_format_progress_row():
     """Does a row sort the cards kept and thrown, and show them as joined text?"""
 
     result = {
-        "hand": [Card(*c) for c in ("5S", "3H", "5D", "4D")],
+        "keep": [Card(*c) for c in ("5S", "3H", "5D", "4D")],
         "discard": [Card(*c) for c in ("JS", "2C")],
     }
 
