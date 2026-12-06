@@ -17,6 +17,7 @@ import pytest
 
 from cribbage.cards import (
     Card,
+    display_hand,
     make_deck,
     hand_combinations,
     find_fifteens,
@@ -157,6 +158,55 @@ def test_make_deck():
     assert Card(*"5S") in deck
 
     assert Card(*"AS") in deck
+
+
+# ---
+# Card.cool_display
+
+# NOTE: The symbols are from the Unicode charts. The suits are U+2660 to U+2666, and
+# the playing cards are U+1F0A1 (ace of spades) to U+1F0DE (king of clubs).
+
+COOL_DISPLAY = [
+    pytest.param("2H", {}, "2♥", id="suit-symbol"),
+    pytest.param("2H", {"display_card": True}, "\U0001f0b2", id="card-2H"),
+    pytest.param("AS", {"display_card": True}, "\U0001f0a1", id="card-AS"),
+    pytest.param("KC", {"display_card": True}, "\U0001f0de", id="card-KC"),
+    pytest.param("2H", {"basic": True}, "2H", id="basic"),
+    pytest.param("2H", {"display_card": True, "basic": True}, "2H", id="basic-wins"),
+]
+
+
+@pytest.mark.parametrize("card, options, expected", COOL_DISPLAY)
+def test_cool_display(card, options, expected):
+    """Does each option of cool_display give the text of the card in Unicode?"""
+
+    assert Card(*card).cool_display(**options) == expected
+
+
+# ---
+# display_hand
+
+DISPLAY_HAND = [
+    pytest.param({}, ["2H", "TS"], id="letters"),
+    pytest.param({"cool": True}, ["2♥", "T♠"], id="cool"),
+    pytest.param({"super_cool": True}, ["2H", "TS"], id="super-cool-needs-cool"),
+    pytest.param(
+        {"cool": True, "super_cool": True},
+        ["\U0001f0b2", "\U0001f0aa"],
+        id="super-cool",
+    ),
+    pytest.param({"as_string": True}, "2H, TS", id="as-string"),
+    pytest.param({"cool": True, "as_string": True}, "2♥, T♠", id="cool-string"),
+]
+
+
+@pytest.mark.parametrize("options, expected", DISPLAY_HAND)
+def test_display_hand(options, expected):
+    """Does each option of display_hand give the text of 2H and TS in Unicode?"""
+
+    hand = [Card(*c) for c in ("2H", "TS")]
+
+    assert display_hand(hand, **options) == expected
 
 
 # -------------
