@@ -99,19 +99,22 @@ def score(
     ------------------
     Total:         16
 
-    \b
     Fifteens:
+
+    \b
     1 - 5D, JD
     2 - 5C, JD
     3 - 4H, 5D, 6S
     4 - 4H, 5C, 6S
 
-    \b
     Pairs:
-    1, 5D, 5C
 
     \b
+    1, 5D, 5C
+
     Runs:
+
+    \b
     1 - 4H, 5D, 6S
     2 - 4H, 5C, 6S
 
@@ -179,6 +182,8 @@ def average(
     \b
     Hand    = 3♥, 4♦, 5♦, 5♠
     Discard = J♠, 2♣
+
+    \b
     Hand Value       = 8
     Expected Average = 12.478
 
