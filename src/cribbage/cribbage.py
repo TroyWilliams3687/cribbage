@@ -324,11 +324,9 @@ def read_cards(texts: Iterable[str]) -> list[Card]:
     cards = []
     for text in texts:
         try:
-            cards.append(Card(*text))
+            cards.append(Card.parse(text))
 
-        except TypeError, ValueError:
-            # A text of other than two letters gives Card the wrong number of
-            # arguments, which raises TypeError.
+        except ValueError:
             raise ValueError(
                 f"{text} is not a card. A card is a rank (A, 2 to 9, T, J, Q or K) and "
                 "a suit (D, H, C or S), as 5H."

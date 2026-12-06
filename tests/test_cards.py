@@ -37,20 +37,6 @@ def test_card_init_upper_case():
     assert (c.rank, c.suit) == ("T", "D")
 
 
-CARD_MISSING_FIELDS = [
-    pytest.param({"rank": "5"}, id="no-suit"),
-    pytest.param({"suit": "H"}, id="no-rank"),
-]
-
-
-@pytest.mark.parametrize("fields", CARD_MISSING_FIELDS)
-def test_card_missing_field(fields):
-    """Does a card with no rank or no suit raise a ValueError?"""
-
-    with pytest.raises(ValueError):
-        Card(**fields)
-
-
 BAD_CARDS = [
     pytest.param("H5", id="suit-then-rank"),
     pytest.param("SS", id="suit-as-rank"),
@@ -67,6 +53,37 @@ def test_card_bad(text):
 
     with pytest.raises(ValueError):
         Card(*text)
+
+
+CARD_PARSES = [
+    pytest.param("5H", ("5", "H"), id="upper-case"),
+    pytest.param("td", ("T", "D"), id="lower-case"),
+]
+
+
+@pytest.mark.parametrize("text, expected", CARD_PARSES)
+def test_card_parse(text, expected):
+    """Does Card.parse read the rank and the suit of each text, in upper case?"""
+
+    c = Card.parse(text)
+
+    assert (c.rank, c.suit) == expected
+
+
+CARD_PARSES_BAD = [
+    pytest.param("10H", id="three-letters"),
+    pytest.param("H", id="one-letter"),
+    pytest.param("", id="empty"),
+    pytest.param("5X", id="suit-X"),
+]
+
+
+@pytest.mark.parametrize("text", CARD_PARSES_BAD)
+def test_card_parse_bad(text):
+    """Does Card.parse refuse a text that is not two letters, or not a card?"""
+
+    with pytest.raises(ValueError):
+        Card.parse(text)
 
 
 CARD_FACE_VALUES = [

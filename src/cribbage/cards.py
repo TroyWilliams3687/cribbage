@@ -49,7 +49,7 @@ RANKS: tuple[Rank, ...] = (
 
 SUITS: tuple[Suit, ...] = ("D", "H", "C", "S")
 
-# The sort values of the ranks and suits, for Card.sort_value
+# The sort values of the ranks and suits, for sorting cards
 RANK_SORT: dict[Rank, int] = {
     "A": 1,
     "2": 2,
@@ -152,33 +152,25 @@ CARD_SYMBOLS = {
 class Card:
     """A playing card, as a rank and a suit.
 
-    A card given in lower case holds its rank and suit in upper case. Card(*"6D") builds
-    a card from its text.
+    A card given in lower case holds its rank and suit in upper case.
+    Card.parse("6D") reads a card from its text.
 
     Args:
-        rank: The rank, one of RANKS. None raises ValueError.
-        suit: The suit, one of SUITS. None raises ValueError.
+        rank: The rank, one of RANKS.
+        suit: The suit, one of SUITS.
     """
 
-    rank: str | None = None
-    suit: str | None = None
+    rank: Rank
+    suit: Suit
 
     def __post_init__(self) -> None:
         """Check the rank and the suit, and store them in upper case.
 
+        A Literal type is not checked at run time, so this checks the values.
+
         Raises:
-            ValueError: If any of these holds:
-                - the rank is None
-                - the suit is None
-                - the rank is not in RANKS
-                - the suit is not in SUITS
+            ValueError: If the rank is not in RANKS, or the suit is not in SUITS.
         """
-
-        if self.rank is None:
-            raise ValueError("Card.rank is not set!")
-
-        if self.suit is None:
-            raise ValueError("Card.suit is not set!")
 
         # The class is frozen, so the upper case values go in by object.__setattr__.
         object.__setattr__(self, "rank", self.rank.upper())
@@ -189,6 +181,19 @@ class Card:
 
         if self.suit not in SUITS:
             raise ValueError(f"INVALID Suit ({self.suit})! Must be one of: {SUITS}!")
+
+    @classmethod
+    def parse(cls, text: str) -> Card:
+        """Read a card from its text, a rank and a suit, as 5H.
+
+        Raises:
+            ValueError: If the text is not two letters.
+        """
+
+        if len(text) != 2:
+            raise ValueError(f"{text} is not two letters.")
+
+        return cls(text[0], text[1])
 
     def cool_display(self, display_card: bool = False, *, basic: bool = False) -> str:
         """Form the text of the card with its suit as a symbol, as 2♥ for 2H.
@@ -222,23 +227,13 @@ class Card:
         else:
             return int(self.rank)
 
-    def sort_value(self, component: str = "all") -> int | tuple[int, int]:
-        """Return the sort value of the card, from RANK_SORT and SUIT_SORT.
-
-        Args:
-            component: "rank" for the rank value alone. Any other value gives a tuple of
-                the rank value and the suit value.
-        """
-
-        if component == "rank":
-            return RANK_SORT[self.rank]
-
-        return (RANK_SORT[self.rank], SUIT_SORT[self.suit])
-
     def __lt__(self, other: Card) -> bool:
         """Is the card before other, by rank and then by suit?"""
 
-        return self.sort_value() < other.sort_value()
+        return (RANK_SORT[self.rank], SUIT_SORT[self.suit]) < (
+            RANK_SORT[other.rank],
+            SUIT_SORT[other.suit],
+        )
 
     def __str__(self) -> str:
         """Form the text of the card, as 2H."""
@@ -358,7 +353,7 @@ def find_runs(hand: Sequence[Card]) -> list[list[Card]]:
         # on that difference gives one group for each run.
         for _, g in groupby(
             enumerate(sorted(combo)),
-            lambda x: x[0] - x[1].sort_value(component="rank"),
+            lambda x: x[0] - RANK_SORT[x[1].rank],
         ):
             values = list(g)
 
