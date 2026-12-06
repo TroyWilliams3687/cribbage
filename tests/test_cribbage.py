@@ -83,7 +83,7 @@ def test_format_breakdown():
         five_card_flush=False,
     )
 
-    lines = format_breakdown(hand, cut, combinations, points, basic=True)
+    lines = format_breakdown(hand, cut, combinations, points, style="letters")
 
     assert lines == [
         "Hand = 4H, 5D, 5C, 6S",
@@ -132,7 +132,7 @@ def test_format_breakdown_empty_category():
         five_card_flush=False,
     )
 
-    lines = format_breakdown(hand, cut, combinations, points, basic=True)
+    lines = format_breakdown(hand, cut, combinations, points, style="letters")
 
     # The total is line 10. The pairs follow it, with no fifteens or runs.
     assert lines[10:] == ["Total:         2", "", "Pairs:", "", "1, 3C, 3S", ""]

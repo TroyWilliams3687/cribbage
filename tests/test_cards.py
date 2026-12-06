@@ -139,26 +139,25 @@ def test_card_not_less_than_itself():
 
 
 # ---
-# Card.cool_display
+# Card.display
 
-COOL_DISPLAY = [
-    pytest.param("2H", {}, "2♥", id="suit-symbol"),
-    pytest.param("2H", {"display_card": True}, "\U0001f0b2", id="card-2H"),
-    pytest.param("AS", {"display_card": True}, "\U0001f0a1", id="card-AS"),
-    pytest.param("KC", {"display_card": True}, "\U0001f0de", id="card-KC"),
-    pytest.param("2H", {"basic": True}, "2H", id="basic"),
-    pytest.param("2H", {"display_card": True, "basic": True}, "2H", id="basic-wins"),
+CARD_DISPLAY = [
+    pytest.param("2H", "letters", "2H", id="letters"),
+    pytest.param("2H", "symbols", "2♥", id="symbols"),
+    pytest.param("2H", "cards", "\U0001f0b2", id="cards-2H"),
+    pytest.param("AS", "cards", "\U0001f0a1", id="cards-AS"),
+    pytest.param("KC", "cards", "\U0001f0de", id="cards-KC"),
 ]
 
 # NOTE: The symbols are from the Unicode charts. The suits are U+2660 to U+2666, and
 # the playing cards are U+1F0A1 (ace of spades) to U+1F0DE (king of clubs).
 
 
-@pytest.mark.parametrize("card, options, expected", COOL_DISPLAY)
-def test_cool_display(card, options, expected):
-    """Does each option of cool_display give the text of the card in Unicode?"""
+@pytest.mark.parametrize("card, style, expected", CARD_DISPLAY)
+def test_card_display(card, style, expected):
+    """Does each style give the text of the card in Unicode?"""
 
-    assert Card(*card).cool_display(**options) == expected
+    assert Card(*card).display(style) == expected
 
 
 # ---
@@ -178,26 +177,19 @@ def test_make_deck():
 # display_hand
 
 DISPLAY_HAND = [
-    pytest.param({}, ["2H", "TS"], id="letters"),
-    pytest.param({"cool": True}, ["2♥", "T♠"], id="cool"),
-    pytest.param({"super_cool": True}, ["2H", "TS"], id="super-cool-needs-cool"),
-    pytest.param(
-        {"cool": True, "super_cool": True},
-        ["\U0001f0b2", "\U0001f0aa"],
-        id="super-cool",
-    ),
-    pytest.param({"as_string": True}, "2H, TS", id="as-string"),
-    pytest.param({"cool": True, "as_string": True}, "2♥, T♠", id="cool-string"),
+    pytest.param("letters", "2H, TS", id="letters"),
+    pytest.param("symbols", "2♥, T♠", id="symbols"),
+    pytest.param("cards", "\U0001f0b2, \U0001f0aa", id="cards"),
 ]
 
 
-@pytest.mark.parametrize("options, expected", DISPLAY_HAND)
-def test_display_hand(options, expected):
-    """Does each option of display_hand give the text of 2H and TS in Unicode?"""
+@pytest.mark.parametrize("style, expected", DISPLAY_HAND)
+def test_display_hand(style, expected):
+    """Does each style give the text of 2H and TS in Unicode, joined by ", "?"""
 
     hand = [Card(*c) for c in ("2H", "TS")]
 
-    assert display_hand(hand, **options) == expected
+    assert display_hand(hand, style) == expected
 
 
 # ---

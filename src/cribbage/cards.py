@@ -26,6 +26,7 @@ if TYPE_CHECKING:
 # allowed values.
 type Rank = Literal["A", "2", "3", "4", "5", "6", "7", "8", "9", "T", "J", "Q", "K"]
 type Suit = Literal["D", "H", "C", "S"]
+type Style = Literal["letters", "symbols", "cards"]
 
 
 # ---
@@ -84,63 +85,63 @@ SUIT_SYMBOLS: dict[Suit, str] = {
     "S": "♠",
 }
 
-CARD_SYMBOLS = {
+CARD_SYMBOLS: dict[tuple[Rank, Suit], str] = {
     # Spades
-    "AS": "🂡",  # "\U0001F0A1" - Ace of Spades
-    "2S": "🂢",  # "\U0001F0A2" - Two of Spades
-    "3S": "🂣",  # "\U0001F0A3" - Three of Spades
-    "4S": "🂤",  # "\U0001F0A4" - Four of Spades
-    "5S": "🂥",  # "\U0001F0A5" - Five of Spades
-    "6S": "🂦",  # "\U0001F0A6" - Six of Spades
-    "7S": "🂧",  # "\U0001F0A7" - Seven of Spades
-    "8S": "🂨",  # "\U0001F0A8" - Eight of Spades
-    "9S": "🂩",  # "\U0001F0A9" - Nine of Spades
-    "TS": "🂪",  # "\U0001F0AA" - Ten of Spades
-    "JS": "🂫",  # "\U0001F0AB" - Jack of Spades
-    "QS": "🂭",  # "\U0001F0AD" - Queen of Spades
-    "KS": "🂮",  # "\U0001F0AE" - King of Spades
+    ("A", "S"): "🂡",  # "\U0001F0A1" - Ace of Spades
+    ("2", "S"): "🂢",  # "\U0001F0A2" - Two of Spades
+    ("3", "S"): "🂣",  # "\U0001F0A3" - Three of Spades
+    ("4", "S"): "🂤",  # "\U0001F0A4" - Four of Spades
+    ("5", "S"): "🂥",  # "\U0001F0A5" - Five of Spades
+    ("6", "S"): "🂦",  # "\U0001F0A6" - Six of Spades
+    ("7", "S"): "🂧",  # "\U0001F0A7" - Seven of Spades
+    ("8", "S"): "🂨",  # "\U0001F0A8" - Eight of Spades
+    ("9", "S"): "🂩",  # "\U0001F0A9" - Nine of Spades
+    ("T", "S"): "🂪",  # "\U0001F0AA" - Ten of Spades
+    ("J", "S"): "🂫",  # "\U0001F0AB" - Jack of Spades
+    ("Q", "S"): "🂭",  # "\U0001F0AD" - Queen of Spades
+    ("K", "S"): "🂮",  # "\U0001F0AE" - King of Spades
     # Hearts
-    "AH": "🂱",  # "\U0001F0B1" - Ace of Hearts
-    "2H": "🂲",  # "\U0001F0B2" - Two of Hearts
-    "3H": "🂳",  # "\U0001F0B3" - Three of Hearts
-    "4H": "🂴",  # "\U0001F0B4" - Four of Hearts
-    "5H": "🂵",  # "\U0001F0B5" - Five of Hearts
-    "6H": "🂶",  # "\U0001F0B6" - Six of Hearts
-    "7H": "🂷",  # "\U0001F0B7" - Seven of Hearts
-    "8H": "🂸",  # "\U0001F0B8" - Eight of Hearts
-    "9H": "🂹",  # "\U0001F0B9" - Nine of Hearts
-    "TH": "🂺",  # "\U0001F0BA" - Ten of Hearts
-    "JH": "🂻",  # "\U0001F0BB" - Jack of Hearts
-    "QH": "🂽",  # "\U0001F0BD" - Queen of Hearts
-    "KH": "🂾",  # "\U0001F0BE" - King of Hearts
+    ("A", "H"): "🂱",  # "\U0001F0B1" - Ace of Hearts
+    ("2", "H"): "🂲",  # "\U0001F0B2" - Two of Hearts
+    ("3", "H"): "🂳",  # "\U0001F0B3" - Three of Hearts
+    ("4", "H"): "🂴",  # "\U0001F0B4" - Four of Hearts
+    ("5", "H"): "🂵",  # "\U0001F0B5" - Five of Hearts
+    ("6", "H"): "🂶",  # "\U0001F0B6" - Six of Hearts
+    ("7", "H"): "🂷",  # "\U0001F0B7" - Seven of Hearts
+    ("8", "H"): "🂸",  # "\U0001F0B8" - Eight of Hearts
+    ("9", "H"): "🂹",  # "\U0001F0B9" - Nine of Hearts
+    ("T", "H"): "🂺",  # "\U0001F0BA" - Ten of Hearts
+    ("J", "H"): "🂻",  # "\U0001F0BB" - Jack of Hearts
+    ("Q", "H"): "🂽",  # "\U0001F0BD" - Queen of Hearts
+    ("K", "H"): "🂾",  # "\U0001F0BE" - King of Hearts
     # Diamonds
-    "AD": "🃁",  # "\U0001F0C1" - Ace of Diamonds
-    "2D": "🃂",  # "\U0001F0C2" - Two of Diamonds
-    "3D": "🃃",  # "\U0001F0C3" - Three of Diamonds
-    "4D": "🃄",  # "\U0001F0C4" - Four of Diamonds
-    "5D": "🃅",  # "\U0001F0C5" - Five of Diamonds
-    "6D": "🃆",  # "\U0001F0C6" - Six of Diamonds
-    "7D": "🃇",  # "\U0001F0C7" - Seven of Diamonds
-    "8D": "🃈",  # "\U0001F0C8" - Eight of Diamonds
-    "9D": "🃉",  # "\U0001F0C9" - Nine of Diamonds
-    "TD": "🃊",  # "\U0001F0CA" - Ten of Diamonds
-    "JD": "🃋",  # "\U0001F0CB" - Jack of Diamonds
-    "QD": "🃍",  # "\U0001F0CD" - Queen of Diamonds
-    "KD": "🃎",  # "\U0001F0CE" - King of Diamonds
+    ("A", "D"): "🃁",  # "\U0001F0C1" - Ace of Diamonds
+    ("2", "D"): "🃂",  # "\U0001F0C2" - Two of Diamonds
+    ("3", "D"): "🃃",  # "\U0001F0C3" - Three of Diamonds
+    ("4", "D"): "🃄",  # "\U0001F0C4" - Four of Diamonds
+    ("5", "D"): "🃅",  # "\U0001F0C5" - Five of Diamonds
+    ("6", "D"): "🃆",  # "\U0001F0C6" - Six of Diamonds
+    ("7", "D"): "🃇",  # "\U0001F0C7" - Seven of Diamonds
+    ("8", "D"): "🃈",  # "\U0001F0C8" - Eight of Diamonds
+    ("9", "D"): "🃉",  # "\U0001F0C9" - Nine of Diamonds
+    ("T", "D"): "🃊",  # "\U0001F0CA" - Ten of Diamonds
+    ("J", "D"): "🃋",  # "\U0001F0CB" - Jack of Diamonds
+    ("Q", "D"): "🃍",  # "\U0001F0CD" - Queen of Diamonds
+    ("K", "D"): "🃎",  # "\U0001F0CE" - King of Diamonds
     # Clubs
-    "AC": "🃑",  # "\U0001F0D1" - Ace of Clubs
-    "2C": "🃒",  # "\U0001F0D2" - Two of Clubs
-    "3C": "🃓",  # "\U0001F0D3" - Three of Clubs
-    "4C": "🃔",  # "\U0001F0D4" - Four of Clubs
-    "5C": "🃕",  # "\U0001F0D5" - Five of Clubs
-    "6C": "🃖",  # "\U0001F0D6" - Six of Clubs
-    "7C": "🃗",  # "\U0001F0D7" - Seven of Clubs
-    "8C": "🃘",  # "\U0001F0D8" - Eight of Clubs
-    "9C": "🃙",  # "\U0001F0D9" - Nine of Clubs
-    "TC": "🃚",  # "\U0001F0DA" - Ten of Clubs
-    "JC": "🃛",  # "\U0001F0DB" - Jack of Clubs
-    "QC": "🃝",  # "\U0001F0DD" - Queen of Clubs
-    "KC": "🃞",  # "\U0001F0DE" - King of Clubs
+    ("A", "C"): "🃑",  # "\U0001F0D1" - Ace of Clubs
+    ("2", "C"): "🃒",  # "\U0001F0D2" - Two of Clubs
+    ("3", "C"): "🃓",  # "\U0001F0D3" - Three of Clubs
+    ("4", "C"): "🃔",  # "\U0001F0D4" - Four of Clubs
+    ("5", "C"): "🃕",  # "\U0001F0D5" - Five of Clubs
+    ("6", "C"): "🃖",  # "\U0001F0D6" - Six of Clubs
+    ("7", "C"): "🃗",  # "\U0001F0D7" - Seven of Clubs
+    ("8", "C"): "🃘",  # "\U0001F0D8" - Eight of Clubs
+    ("9", "C"): "🃙",  # "\U0001F0D9" - Nine of Clubs
+    ("T", "C"): "🃚",  # "\U0001F0DA" - Ten of Clubs
+    ("J", "C"): "🃛",  # "\U0001F0DB" - Jack of Clubs
+    ("Q", "C"): "🃝",  # "\U0001F0DD" - Queen of Clubs
+    ("K", "C"): "🃞",  # "\U0001F0DE" - King of Clubs
 }
 
 
@@ -195,22 +196,25 @@ class Card:
 
         return cls(text[0], text[1])
 
-    def cool_display(self, display_card: bool = False, *, basic: bool = False) -> str:
-        """Form the text of the card with its suit as a symbol, as 2♥ for 2H.
+    def display(self, style: Style) -> str:
+        """Form the text of the card in a style (style).
 
-        Args:
-            display_card: Show the card as one playing card symbol, as 🂲 for 2H.
-            basic: Show the card as letters, as 2H. This overrides display_card.
+        The style decides the text:
+
+        - letters, as 2H
+        - symbols, as 2♥
+        - cards, as one playing card symbol, as 🂲
         """
 
-        if basic:
-            return str(self)
+        match style:
+            case "letters":
+                return self.rank + self.suit
 
-        if display_card:
-            return CARD_SYMBOLS[self.rank + self.suit]
+            case "symbols":
+                return self.rank + SUIT_SYMBOLS[self.suit]
 
-        else:
-            return self.rank + SUIT_SYMBOLS[self.suit]
+            case "cards":
+                return CARD_SYMBOLS[self.rank, self.suit]
 
     def face_value(self) -> int:
         """Return the value of the card in a fifteen.
@@ -279,33 +283,10 @@ def make_deck() -> list[Card]:
     return [Card(*p) for p in product(RANKS, SUITS)]
 
 
-def display_hand(
-    hand: Iterable[Card],
-    cool: bool = False,
-    super_cool: bool = False,
-    *,
-    as_string: bool = False,
-) -> list[str] | str:
-    """Form the text of each card in a hand (hand).
+def display_hand(hand: Iterable[Card], style: Style) -> str:
+    """Form the text of the cards of a hand (hand) in a style (style), joined by ", "."""
 
-    Args:
-        hand: The cards to show.
-        cool: Show each suit as a symbol, as 2♥ for 2H.
-        super_cool: Show each card as one playing card symbol, as 🂲 for 2H. It applies
-            only with cool.
-        as_string: Join the text of the cards into one string, with ", " between them.
-
-    Returns:
-        A list of the text of each card, or one string with as_string.
-    """
-
-    if cool:
-        result = [card.cool_display(display_card=super_cool) for card in hand]
-
-    else:
-        result = [str(card) for card in hand]
-
-    return ", ".join(result) if as_string else result
+    return ", ".join(card.display(style) for card in hand)
 
 
 def hand_combinations(

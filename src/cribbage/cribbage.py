@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
 
     from .analytics import DeltaKey, DiscardOption
-    from .cards import Combinations, Points
+    from .cards import Combinations, Points, Style
 
 
 # ---
@@ -146,7 +146,7 @@ def score(
         cuts[0],
         combinations,
         points,
-        basic=basic,
+        style="letters" if basic else "symbols",
     )
 
     click.echo()
@@ -202,10 +202,10 @@ def average(
     cards, thrown = check_cards(ctx, hand, discard)
 
     click.echo()
-    click.echo(f"Hand    = {display_hand(cards, cool=True, as_string=True)}")
+    click.echo(f"Hand    = {display_hand(cards, 'symbols')}")
 
     if thrown:
-        click.echo(f"Discard = {display_hand(thrown, cool=True, as_string=True)}")
+        click.echo(f"Discard = {display_hand(thrown, 'symbols')}")
 
     if verbose:
         for i, (cut, value) in enumerate(cut_scores(cards, thrown)):
@@ -310,7 +310,7 @@ def check_cards(ctx: click.Context, *groups: Iterable[str]) -> list[list[Card]]:
 
     repeats = find_repeats(chain.from_iterable(cards))
     if repeats:
-        shown = display_hand(repeats, as_string=True)
+        shown = display_hand(repeats, "letters")
         verb = "appears" if len(repeats) == 1 else "appear"
         click.echo(f"{shown} {verb} more than once. Give each card once.", err=True)
         ctx.exit(0)
@@ -358,7 +358,7 @@ def format_breakdown(
     cut: Card,
     combinations: Combinations,
     points: Points,
-    basic: bool = False,
+    style: Style,
 ) -> list[str]:
     """Form the lines that show the score of a hand, by category and in total.
 
@@ -367,15 +367,15 @@ def format_breakdown(
         cut: The cut card.
         combinations: The combinations, as score_breakdown returns them.
         points: The points of each category, as score_breakdown returns them.
-        basic: Show the suits as letters, not symbols.
+        style: The style of the card text.
     """
 
     def show(cards: Iterable[Card]) -> str:
-        return display_hand(cards, cool=(not basic), as_string=True)
+        return display_hand(cards, style)
 
     lines = [
         f"Hand = {show(hand)}",
-        f"Cut  = {cut.cool_display(basic=basic)}",
+        f"Cut  = {cut.display(style)}",
         "------------------",
         f"{len(combinations['fifteen'])} Fifteens for {points['fifteen']}",
         f"{len(combinations['pair'])} Pairs for    {points['pair']}",
@@ -433,8 +433,8 @@ def format_discard_row(i: int, result: DiscardOption, delta_key: DeltaKey) -> st
         delta_key: The key of the delta to show, delta_pone or delta_dealer.
     """
 
-    kept = display_hand(sorted(result["keep"]), cool=True, as_string=True)
-    thrown = display_hand(sorted(result["discard"]), cool=True, as_string=True)
+    kept = display_hand(sorted(result["keep"]), "symbols")
+    thrown = display_hand(sorted(result["discard"]), "symbols")
 
     return ", ".join(
         [
@@ -452,7 +452,7 @@ def format_cut_row(i: int, hand: list[Card], cut: Card, value: int) -> str:
     The row shows the cards of hand in sort order, then the cut.
     """
 
-    cards = display_hand(sorted(hand) + [cut], cool=True, as_string=True)
+    cards = display_hand(sorted(hand) + [cut], "symbols")
 
     return f"{i:>2}: {cards} = {value:>2}"
 
@@ -460,7 +460,7 @@ def format_cut_row(i: int, hand: list[Card], cut: Card, value: int) -> str:
 def format_progress_row(i: int, result: DiscardOption) -> str:
     """Form the row of one discard (result) as it finishes, with its number (i)."""
 
-    kept = display_hand(sorted(result["keep"]), cool=True, as_string=True)
-    thrown = display_hand(sorted(result["discard"]), cool=True, as_string=True)
+    kept = display_hand(sorted(result["keep"]), "symbols")
+    thrown = display_hand(sorted(result["discard"]), "symbols")
 
     return f"{i:>2} H = {kept} D = {thrown}"
