@@ -35,8 +35,8 @@ type DeltaKey = Literal["delta_pone", "delta_dealer"]
 class DiscardOption(TypedDict, closed=True):
     """The scores of one way to keep four cards and discard two to the crib.
 
-    A plain dict at run time. Build it as a dict literal, not by a call of the class,
-    which is slower.
+    A plain dict at run time. Build it as a dict literal. A call of the class is
+    slower.
 
     Args:
         keep: The four cards kept.
@@ -62,7 +62,10 @@ class DiscardOption(TypedDict, closed=True):
 
 
 def cut_cards(hand: list[Card], known: list[Card] | None) -> list[Card]:
-    """Form the cards of the deck that are not in hand or known, in deck order."""
+    """Form the cards of the deck that are not in hand or known.
+
+    The cards keep the order of the deck.
+    """
 
     excluded = set(hand) | set(known or [])
 
@@ -124,7 +127,7 @@ def expected_average(
     )
 
     # NOTE: This calls score_cuts, not cut_scores, so it forms no tuples of cut and
-    # score. expected_average_crib calls it 1,035 times for each discard.
+    # score. crib_average calls it 1,035 times for each discard.
 
     return sum(scores) / len(scores)
 
@@ -150,8 +153,7 @@ def expected_average_crib(hand: list[Card], discard: list[Card]) -> float:
         discard: The two cards discarded to the crib.
     """
 
-    excluded = set(hand) | set(discard)
-    deck = [c for c in DECK if c not in excluded]
+    deck = cut_cards(hand, discard)
 
     crib_averages = [
         crib_average(discard + list(pair), known=hand)
@@ -164,7 +166,7 @@ def expected_average_crib(hand: list[Card], discard: list[Card]) -> float:
 def evaluate_discards(hand: list[Card]) -> Iterator[DiscardOption]:
     """Evaluate each of the 15 discards of six cards (hand) with evaluate_discard.
 
-    Each discard runs in a worker process of its own.
+    The discards run in a pool of worker processes, at most one for each CPU.
 
     Args:
         hand: The six cards dealt.
@@ -188,8 +190,7 @@ def discard_candidates(hand: list[Card]) -> list[Split]:
     """Split six cards (hand) into each four to keep and the two to discard.
 
     Returns:
-        A list of the 15 splits, each a tuple of the four cards kept and the two
-        discarded, in the order of hand.
+        The 15 splits, in the order of hand_combinations.
     """
 
     return [
