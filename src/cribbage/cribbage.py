@@ -29,16 +29,27 @@ if TYPE_CHECKING:
 
 
 # ---
+# Types
+
+type CardGroups = list[Cards]
+type DiscardOptions = list[DiscardOption]
+
+
+# ---
 # Functions
 
 
 @click.group()
 @click.version_option()
 def main() -> None:
-    """Score cribbage hands, and find the expected averages of hands and discards.
+    """Score cribbage hands and choose the cards to discard.
 
-    Give each card as its rank and its suit, as 5H for the five of hearts. The ranks are
-    A, 2 to 9, T, J, Q and K. The suits are D, H, C and S. Lower case is also correct.
+    Give each card as its rank and its suit, as 5H for the five of hearts. Lower case
+    also works, as 5h.
+
+    \b
+    Ranks: A, 2 to 9, T for ten, J, Q, K
+    Suits: D, H, C, S
 
     \b
     Examples:
@@ -87,9 +98,8 @@ def score(
 ) -> None:
     """Score a hand of four cards (HAND) with a cut card (CUT).
 
-    The command shows the points of each category, the total, and the cards of each
-    fifteen, pair and run. With no option, the hand scores as the pone's hand. This is
-    the output of `cribbage score --basic 4H 5D 5C 6S JD`.
+    With no option, the hand scores as the pone's hand. This is the output of
+    `cribbage score --basic 4H 5D 5C 6S JD`:
 
     \b
     Hand = 4H, 5D, 5C, 6S
@@ -131,19 +141,19 @@ def score(
     $ cribbage score --dealer JH 5D 5C 2H JS
     """
 
-    cards, cuts = check_cards(ctx, hand, [cut])
+    cards, [cut_card] = check_cards(ctx, hand, [cut])
     cards = sorted(cards)
 
     combinations, points = score_breakdown(
         cards,
-        cuts[0],
+        cut_card,
         include_nibs=dealer,
         five_card_flush=crib,
     )
 
     lines = format_breakdown(
         cards,
-        cuts[0],
+        cut_card,
         combinations,
         points,
         style=Style.LETTERS if basic else Style.SYMBOLS,
@@ -178,11 +188,13 @@ def average(
 ) -> None:
     """Find the expected average score of a hand of four cards (HAND).
 
-    Each card that is not in HAND or DISCARD is a possible cut card. The expected
-    average is the mean score of the hand over all these cuts, with no nibs.
-
     DISCARD is any number of cards known to be out of the deck, as the two cards that
-    go to the crib. This is the output of `cribbage average 3H 4D 5D 5S JS 2C`.
+    go to the crib. Each card not in HAND or DISCARD is a possible cut card. The
+    expected average is the mean score of the hand over these cuts. Nibs does not
+    count, because it scores at the cut, not in the hand.
+
+    The hand value is the score of HAND with no cut. This is the output of
+    `cribbage average 3H 4D 5D 5S JS 2C`:
 
     \b
     Hand    = 3♥, 4♦, 5♦, 5♠
@@ -201,19 +213,20 @@ def average(
 
     cards, thrown = check_cards(ctx, hand, discard)
 
+    # Show the cards.
     click.echo()
     click.echo(f"Hand    = {display_hand(cards, Style.SYMBOLS)}")
-
     if thrown:
         click.echo(f"Discard = {display_hand(thrown, Style.SYMBOLS)}")
 
+    # Show the score with each cut, in the order of the deck.
     if verbose:
         by_cut = sorted(cut_scores(cards, thrown), key=itemgetter("cut"))
-        for i, row in enumerate(by_cut):
+        for i, row in enumerate(by_cut, start=1):
             click.echo(format_cut_row(i, cards, row["cut"], row["score"]))
 
-    hand_average = expected_average(cards, thrown)
     hand_value = score_hand(cards, None)
+    hand_average = expected_average(cards, thrown)
 
     click.echo()
     click.echo(f"Hand Value       = {hand_value}")
@@ -234,7 +247,7 @@ def average(
 )
 @click.pass_context
 def discard(ctx: click.Context, hand: tuple[str, ...], verbose: bool) -> None:
-    """Rank the 15 ways to keep four of six cards (HAND) and discard two to the crib.
+    """Rank the 15 ways to keep four of six cards (HAND).
 
     For each way, the command finds the expected average of the hand (EA) and of the
     crib (CEA). Each card not in HAND is a possible cut card. Each pair of the other
@@ -245,7 +258,7 @@ def discard(ctx: click.Context, hand: tuple[str, ...], verbose: bool) -> None:
     The first list is for the pone, and the second list is for the dealer.
 
     Each row shows the cards kept, their score with no cut, the cards discarded, EA,
-    CEA and the difference or sum (Δ), as in this row for the pone.
+    CEA and the difference or sum (Δ), as in this row for the pone:
 
     \b
      1 3♥, 4♦, 5♦, 5♠ (8); 2♣, J♠, EA = 12.478, CEA =  3.898, Δ =  8.580
@@ -256,13 +269,13 @@ def discard(ctx: click.Context, hand: tuple[str, ...], verbose: bool) -> None:
     $ cribbage discard --verbose KH 7D 9D AD 8C JD
     """
 
-    build_start_time = datetime.now().astimezone()
+    [cards] = check_cards(ctx, hand)
 
-    (cards,) = check_cards(ctx, hand)
+    start = datetime.now().astimezone()
 
+    # Show each way as it finishes.
     click.echo()
     click.echo("Processing....")
-
     results = []
     for i, result in enumerate(evaluate_discards(cards), start=1):
         if verbose:
@@ -273,57 +286,56 @@ def discard(ctx: click.Context, hand: tuple[str, ...], verbose: bool) -> None:
     click.echo()
 
     # The pone subtracts the crib average, and the dealer adds it.
-    results_pone = sorted(results, key=itemgetter("delta_pone"), reverse=True)
-    display_discard_results(results_pone, "Processing Pone Hands....", "delta_pone")
+    display_discard_results(results, "Processing Pone Hands....", "delta_pone")
     click.echo()
+    display_discard_results(results, "Processing Dealer Hands....", "delta_dealer")
 
-    results_dealer = sorted(results, key=itemgetter("delta_dealer"), reverse=True)
-    display_discard_results(
-        results_dealer,
-        "Processing Dealer Hands....",
-        "delta_dealer",
-    )
+    end = datetime.now().astimezone()
 
-    build_end_time = datetime.now().astimezone()
-
-    click.echo("")
-    click.echo(f"Started  - {build_start_time}")
-    click.echo(f"Finished - {build_end_time}")
-    click.echo(f"Elapsed:   {build_end_time - build_start_time}")
+    click.echo()
+    click.echo(f"Started  - {start}")
+    click.echo(f"Finished - {end}")
+    click.echo(f"Elapsed:   {end - start}")
     click.echo()
 
 
-def check_cards(ctx: click.Context, *groups: Iterable[str]) -> list[Cards]:
-    """Read each group of texts (groups) as cards, or report the problem and exit.
+def check_cards(ctx: click.Context, *groups: Iterable[str]) -> CardGroups:
+    """Read each group of texts as cards.
 
-    A card may appear only once over all the groups.
+    A group is the texts of one kind of card, as the hand or the cut. A card may appear
+    only once over all the groups. On a bad card or a repeat, the command reports the
+    problem and exits.
 
     Returns:
-        A list of the cards of each group, in the order of groups.
+        The cards of each group, in the order of groups.
     """
 
     try:
-        cards = [read_cards(group) for group in groups]
+        card_groups = [read_cards(group) for group in groups]
 
     except ValueError as error:
         click.echo(str(error), err=True)
         ctx.exit(0)
 
-    repeats = find_repeats(chain.from_iterable(cards))
+    # Is each card given once?
+    repeats = find_repeats(chain.from_iterable(card_groups))
     if repeats:
         shown = display_hand(repeats, Style.LETTERS)
         verb = "appears" if len(repeats) == 1 else "appear"
         click.echo(f"{shown} {verb} more than once. Give each card once.", err=True)
         ctx.exit(0)
 
-    return cards
+    return card_groups
 
 
 def read_cards(texts: Iterable[str]) -> Cards:
-    """Read each text (texts) as a card, as 5H for the five of hearts.
+    """Read each text as a card.
+
+    The error for a bad text is for the user. It names the text and shows the form of
+    a card, as 5H.
 
     Raises:
-        ValueError: If a text is not a rank and a suit. The message names the text.
+        ValueError: If a text is not a card.
     """
 
     cards = []
@@ -341,7 +353,11 @@ def read_cards(texts: Iterable[str]) -> Cards:
 
 
 def find_repeats(cards: Iterable[Card]) -> Cards:
-    """Find each card that appears more than once in cards, in the order of cards."""
+    """Find each card that appears more than once.
+
+    Each repeat is listed once, in the order of its second appearance. For
+    5H 6S 6S 5H 5H, the repeats are 6S 5H.
+    """
 
     seen = set()
     repeats = []
@@ -361,13 +377,16 @@ def format_breakdown(
     points: Points,
     style: Style,
 ) -> list[str]:
-    """Form the lines that show the score of a hand, by category and in total.
+    """Form the lines of the score breakdown of a hand.
+
+    The lines are the output of the score command, as its help shows. Below the totals,
+    each fifteen, pair and run lists its cards. A category with none has no list.
 
     Args:
         hand: The four cards of the hand.
         cut: The cut card.
-        combinations: The combinations, as score_breakdown returns them.
-        points: The points of each category, as score_breakdown returns them.
+        combinations: The combinations that score, from score_breakdown.
+        points: The points of each category, from score_breakdown.
         style: The style of the card text.
     """
 
@@ -407,31 +426,38 @@ def format_breakdown(
 
 
 def display_discard_results(
-    results: list[DiscardOption],
-    processing_message: str,
+    results: DiscardOptions,
+    heading: str,
     delta_key: DeltaKey,
 ) -> None:
-    """Print a heading (processing_message), then one row for each result.
+    """Show the ranked results under a heading.
+
+    The rows rank by the delta of delta_key, largest first. Each row shows that delta
+    as Δ.
 
     Args:
-        results: The results of evaluate_discards, in the order to print.
-        processing_message: The heading.
-        delta_key: The key of the delta to print, delta_pone or delta_dealer.
+        results: The results of evaluate_discards, in any order.
+        heading: The text above the rows.
+        delta_key: The key of the delta to rank by and to show.
     """
 
-    click.echo(processing_message)
+    click.echo(heading)
 
-    for i, result in enumerate(results, start=1):
+    ranked = sorted(results, key=itemgetter(delta_key), reverse=True)
+    for i, result in enumerate(ranked, start=1):
         click.echo(format_discard_row(i, result, delta_key))
 
 
 def format_discard_row(i: int, result: DiscardOption, delta_key: DeltaKey) -> str:
-    """Form the row of one discard (result), with its number (i) and delta (delta_key).
+    """Form the row of one discard option.
+
+    The row shows the cards kept, their score with no cut, the cards discarded, EA, CEA
+    and the delta as Δ. The help of the discard command shows a sample row.
 
     Args:
         i: The number of the row.
         result: One result of evaluate_discards.
-        delta_key: The key of the delta to show, delta_pone or delta_dealer.
+        delta_key: The key of the delta to show as Δ.
     """
 
     kept = display_hand(sorted(result["keep"]), Style.SYMBOLS)
@@ -447,19 +473,34 @@ def format_discard_row(i: int, result: DiscardOption, delta_key: DeltaKey) -> st
     )
 
 
-def format_cut_row(i: int, hand: Cards, cut: Card, value: int) -> str:
-    """Form the row of one cut (cut), with its number (i) and the score (value).
+def format_cut_row(i: int, hand: Cards, cut: Card, cut_score: int) -> str:
+    """Form the row of one cut card.
 
-    The row shows the cards of hand in sort order, then the cut.
+    The row shows the cards of the hand in sort order, then the cut and the score. The
+    average command shows these rows with --verbose, as 1: 3♥, 4♦, 5♦, 5♠, A♥ = 10.
+
+    Args:
+        i: The number of the row.
+        hand: The four cards of the hand.
+        cut: The cut card.
+        cut_score: The score of the hand with the cut.
     """
 
     cards = display_hand(sorted(hand) + [cut], Style.SYMBOLS)
 
-    return f"{i:>2}: {cards} = {value:>2}"
+    return f"{i:>2}: {cards} = {cut_score:>2}"
 
 
 def format_progress_row(i: int, result: DiscardOption) -> str:
-    """Form the row of one discard (result) as it finishes, with its number (i)."""
+    """Form the row of one discard option as it finishes.
+
+    The row shows the cards kept, as H, and the cards discarded, as D. The discard
+    command shows these rows with --verbose, as 1 H = 3♥, 4♦, 5♦, 5♠ D = 2♣, J♠.
+
+    Args:
+        i: The number of the row.
+        result: One result of evaluate_discards.
+    """
 
     kept = display_hand(sorted(result["keep"]), Style.SYMBOLS)
     thrown = display_hand(sorted(result["discard"]), Style.SYMBOLS)
